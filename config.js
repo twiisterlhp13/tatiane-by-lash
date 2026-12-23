@@ -8,6 +8,6 @@
  * service_role ou uma chave secreta: este arquivo é visível para qualquer um.
  */
 window.APP_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://jduffqwiuxcqpumqmoed.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_2WJM-rTMdbALeyjLdKjvdg_D4YuxTmA'
 };
