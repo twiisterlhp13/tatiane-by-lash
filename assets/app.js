@@ -581,7 +581,8 @@
       }).join('') + '</ul>' : empty('lash', 'Cadastre o primeiro serviço para abrir o link.')) + '</section>' +
       '<form id="config-form" class="stack" novalidate><section class="card stack"><h2>Negócio</h2><div class="grid-2">' +
       field('businessName', 'Nome do negócio', input(c.businessName, 'required')) + field('ownerName', 'Seu nome', input(c.ownerName, 'required')) + '</div>' +
-      field('whatsapp', 'WhatsApp', input(U.phoneMask(c.whatsapp), 'type="tel" data-mask="phone" placeholder="(11) 99999-9999"')) + field('address', 'Endereço', input(c.address)) + '</section>' +
+      field('whatsapp', 'WhatsApp', input(U.phoneMask(c.whatsapp), 'type="tel" data-mask="phone" placeholder="(11) 99999-9999"')) + field('address', 'Endereço', input(c.address, 'placeholder="Rua, número, bairro, cidade"')) + field('instagram', 'Instagram', input(c.instagram ? '@' + c.instagram : '', 'placeholder="@seuperfil" autocapitalize="none"'), 'Aparece no link das clientes.') +
+      '<div class="field"><label for="cover-file">Foto de capa do link</label>' + (c.cover ? '<img src="' + esc(c.cover) + '" alt="Capa atual" style="width:100%;max-width:420px;border-radius:14px">' : '') + '<input type="file" id="cover-file" accept="image/*"></div></section>' +
       '<section class="card stack"><h2>Agenda</h2><div class="grid-2">' + field('workStart', 'Início da agenda', input(c.workStart, 'type="time" required')) + field('workEnd', 'Fim da agenda', input(c.workEnd, 'type="time" required')) +
       field('slotMinutes', 'Tamanho do slot', select(slotOptions(c.slotMinutes), c.slotMinutes)) + field('bookingWindowDays', 'Dias abertos no link', input(c.bookingWindowDays, 'type="number" min="1" max="180" inputmode="numeric"')) + '</div></section>' +
       '<section class="card stack"><div><h2>Horário de atendimento no link</h2><p class="muted">Você pode encaixar clientes fora destes horários pelo painel.</p></div><div class="hours" id="hours">' + hoursEditor() + '</div></section>' +
@@ -631,6 +632,13 @@
     if (!p && !required) return null;
     if (!Store.isValidPhone(p)) U.fail('Informe um telefone válido, com DDD.');
     return p;
+  }
+  /** Aceita "@perfil", "perfil" ou o link inteiro. Guarda só o nome. */
+  function instagramOrFail(value) {
+    var v = value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, '');
+    if (!v) return null;
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(v)) U.fail('Confira o Instagram: use só o nome do perfil.');
+    return v;
   }
   /** "14/05" -> "05-14" */
   function birthdayOrFail(value) {
@@ -828,14 +836,15 @@
     d.dataset.kind = 'client';
   }
 
-  /** Reduz a foto antes de guardar: 240 px, em torno de 15 KB. */
-  function shrinkPhoto(file) {
+  /** Recorta no centro e reduz antes de guardar. Serviço: 240x240, ~15 KB. */
+  function shrinkPhoto(file, w, h) {
+    w = w || 240; h = h || 240;
     return new Promise(function (resolve, reject) {
       var img = new Image(), src = URL.createObjectURL(file);
       img.onload = function () {
-        var side = Math.min(img.width, img.height), c = document.createElement('canvas');
-        c.width = c.height = 240;
-        c.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 240, 240);
+        var k = Math.min(img.width / w, img.height / h), c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, (img.width - w * k) / 2, (img.height - h * k) / 2, w * k, h * k, 0, 0, w, h);
         URL.revokeObjectURL(src);
         resolve(c.toDataURL('image/jpeg', .8));
       };
@@ -1149,7 +1158,14 @@
     if (el.dataset.hour) state.hours[el.dataset.hour][el.dataset.key] = el.value;
     if (el.closest('#config-form')) state.dirty = true;
   });
-  document.addEventListener('change', function (e) {
+  document.addEventListener('change', async function (e) {
+    if (e.target.id === 'cover-file' && e.target.files[0]) {
+      try {
+        await Store.save('settings', { cover: await shrinkPhoto(e.target.files[0], 1280, 710) });
+        redrawConfig(); U.toast('Capa atualizada.');
+      } catch (err) { U.toast(err.name === 'StoreError' ? err.message : 'Não consegui abrir essa foto. Tente um arquivo JPG ou PNG.', 'error'); }
+      return;
+    }
     if ((e.target.id === 'from' || e.target.id === 'to') && e.target.value) { 
       state[e.target.id] = e.target.value;
       var report = document.getElementById('report');
@@ -1176,7 +1192,7 @@
       if (windowDays > 180) U.fail('O link pode ficar aberto por até 180 dias.');
       if (!x.confirmTemplate.trim() || !x.voltaTemplate.trim()) U.fail('As mensagens não podem ficar vazias.');
       await Store.save('settings', {
-        businessName: x.businessName.trim(), ownerName: x.ownerName.trim(), whatsapp: phoneOrFail(x.whatsapp), address: x.address.trim(), workStart: x.workStart, workEnd: x.workEnd,
+        businessName: x.businessName.trim(), ownerName: x.ownerName.trim(), whatsapp: phoneOrFail(x.whatsapp), address: x.address.trim(), instagram: instagramOrFail(x.instagram), workStart: x.workStart, workEnd: x.workEnd,
         slotMinutes: Number(x.slotMinutes), bookingWindowDays: Math.round(windowDays), voltaDays: Math.round(volta), confirmTemplate: x.confirmTemplate, voltaTemplate: x.voltaTemplate
       });
       await Store.saveHours(state.hours);

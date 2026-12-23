@@ -12,7 +12,7 @@
     var today = S.now().date;
 
     Object.assign(db.settings, {
-      whatsapp: '5511999999999', address: 'Rua das Flores, 123, Jardim Paulista', onboarded: true
+      whatsapp: '5511999999999', address: 'Rua das Flores, 123, Jardim Paulista', onboarded: true, cover: 'assets/fotos/capa.jpg'
     });
 
     db.services = [

@@ -1,5 +1,6 @@
 /* =====================================================================
- * agendar.js: página pública, em quatro etapas.
+ * agendar.js: página pública. Apresentação do estúdio (capa, horário,
+ * endereço, serviços) e, em seguida, o agendamento em quatro etapas.
  * Só recebe serviços e horários livres. Nunca vê a agenda nem outras
  * clientes: quem calcula a disponibilidade é o banco (ou schedule.js, no
  * modo demonstração).
@@ -14,7 +15,7 @@
   var SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
   var info = null, dates = [], times = null;
-  var pick = { step: 1, service: null, date: '', time: '', name: '', phone: '', notes: '' };
+  var pick = { step: 0, service: null, date: '', time: '', name: '', phone: '', notes: '' };
   // Prévia dentro do painel, com banco real: mostra tudo, mas não grava.
   function isPreview() { return location.hash === '#previa' && Store.mode === 'supabase'; }
 
@@ -28,27 +29,100 @@
   function when() { return U.dayName(pick.date) + ', ' + U.dayMonth(pick.date); }
   function whatsLink(text) { return info && info.whatsapp ? U.waLink(info.whatsapp, text) : ''; }
 
-  function show(step) {
+  function show(step, fromHistory) {
+    // Guarda a etapa no histórico: o "voltar" do celular volta uma etapa,
+    // em vez de sair da página.
+    if (!fromHistory && step !== pick.step) history[step > pick.step ? 'pushState' : 'replaceState']({ step: step }, '');
     pick.step = step;
+    document.querySelector('.hero').hidden = step === 0;
+    document.getElementById('site-head').hidden = step !== 0;
+    main.className = step === 0 ? 'home' : '';
     stepper();
-    [null, services, schedule, details, review][step]();
+    [home, services, schedule, details, review][step]();
     window.scrollTo(0, 0);
+  }
+
+  // ---------- apresentação ---------------------------------------------
+  function mapsUrl() { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(info.address); }
+  function price(v) { return 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  /** Faixas de um dia, juntando as que se encostam (08:00-12:00 e 12:00-18:00). */
+  function ranges(weekday) {
+    var out = [];
+    info.hours.filter(function (h) { return h.weekday === weekday; }).forEach(function (h) {
+      var last = out[out.length - 1];
+      if (last && h.startTime <= last.end) { if (h.endTime > last.end) last.end = h.endTime; }
+      else out.push({ start: h.startTime, end: h.endTime });
+    });
+    return out;
+  }
+  function openNow() {
+    var n = S.now(), t = S.toTime(n.minutes), list = ranges(S.weekday(n.date));
+    var current = list.find(function (r) { return r.start <= t && t < r.end; });
+    if (current) return 'Aberto até ' + current.end;
+    var next = list.find(function (r) { return r.start > t; });
+    return next ? 'Fechado agora, abre às ' + next.start : list.length ? 'Fechado agora' : 'Fechado hoje';
+  }
+  function weekHours() {
+    var today = S.weekday(S.now().date);
+    return [1, 2, 3, 4, 5, 6, 0].map(function (d) {
+      var r = ranges(d).map(function (x) { return x.start + '–' + x.end; }).join(', ');
+      return '<div' + (d === today ? ' class="today"' : '') + '><dt>' + U.dayName(S.addDays('2024-01-07', d)) + '</dt><dd>' + (r || 'Fechado') + '</dd></div>';
+    }).join('');
+  }
+
+  function header() {
+    document.getElementById('site-head').innerHTML = '<div class="head-in"><a href="#topo" class="head-logo" data-jump="topo" aria-label="Tati Angelis, início">' + U.mark() + U.wordmark() + '</a>' +
+      '<button class="menu-btn" id="menu" aria-expanded="false" aria-controls="site-menu">Menu' + icon('menu') + '</button></div>' +
+      '<nav id="site-menu" hidden aria-label="Menu"><button data-go="1">Agendar horário</button><button data-jump="servicos">Serviços</button>' + (info.address ? '<button data-jump="local">Como chegar</button>' : '') + '<button data-jump="avaliacoes">Avaliações</button></nav>';
+  }
+
+  function home() {
+    var review = whatsLink('Oii! Fui atendida e quero deixar minha avaliação: ');
+    var insta = info.instagram ? 'https://www.instagram.com/' + encodeURIComponent(info.instagram) + '/' : '';
+    main.innerHTML = '<section id="topo">' + (info.cover ? '<img class="cover" src="' + esc(info.cover) + '" alt="Olho com extensão de cílios" width="1280" height="710">' : '') +
+      '<div class="intro"><svg class="lines" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-10 128 214 24V-10M72 270V210L420 48M346-10v204l70-32"/></svg><div class="inner">' +
+      '<h1 class="big-logo"><span class="sr-only">Tati Angelis, Lash Designer</span>' + U.mark() + U.wordmark() + '</h1>' +
+      (info.hours.length ? '<button class="info-line" id="hours-btn" aria-expanded="false" aria-controls="week">' + icon('clock') + '<span>' + openNow() + '</span>' + icon('down') + '</button><dl id="week" class="week" hidden>' + weekHours() + '</dl>' : '') +
+      (info.address ? '<a class="info-line" target="_blank" rel="noopener" href="' + esc(mapsUrl()) + '">' + icon('pin') + '<span>' + esc(info.address) + '</span></a>' : '') +
+      '<button class="btn pink big" data-go="1">Agendar agora</button></div></div></section>' +
+      (insta || info.whatsapp ? '<section class="inner center-text">' +
+        (insta ? '<h3>Redes sociais</h3><a class="round" target="_blank" rel="noopener" href="' + esc(insta) + '" aria-label="Instagram">' + icon('instagram') + '</a>' : '') +
+        (info.whatsapp ? '<h3>Telefone</h3><a class="tel" target="_blank" rel="noopener" href="' + esc(whatsLink('Oii, Tati!')) + '">' + U.phoneMask(info.whatsapp) + '</a>' : '') + '</section>' : '') +
+      (info.address ? '<section class="inner center-text" id="local"><h2>Como chegar</h2><p>Veja localização detalhada no mapa</p><iframe class="map" loading="lazy" title="Mapa do estúdio" src="https://www.google.com/maps?q=' + encodeURIComponent(info.address) + '&z=16&output=embed"></iframe>' +
+        '<a class="go-map" target="_blank" rel="noopener" href="' + esc(mapsUrl()) + '">Como chegar' + icon('arrow') + '</a></section>' : '') +
+      '<section class="inner" id="servicos"><h2>Serviços</h2><p>Muitas opções disponíveis para você</p>' + (info.services.length
+        ? '<div class="search-box">' + icon('search') + '<input id="svc-search" type="search" placeholder="Pesquisar" aria-label="Pesquisar serviço"></div><div class="svc-list" id="svc-list">' + serviceCards('') + '</div><button class="btn pink big wide" data-go="1">Realizar Agendamento</button>'
+        : closedNotice()) + '</section>' +
+      '<section class="inner" id="avaliacoes"><h2>Avaliações</h2><p class="review"><em>Nenhuma avaliação registrada, seja a primeira a avaliar.</em></p>' +
+        (review ? '<p class="review">' + icon('star') + '<span>Já foi atendida? <a target="_blank" rel="noopener" href="' + esc(review) + '">Envie sua avaliação</a> pelo WhatsApp.</span></p>' : '') + '</section>' +
+      '<footer class="site-foot">' + U.mark() + U.wordmark() + '<p>Lash Designer</p>' + (insta ? '<a class="round" target="_blank" rel="noopener" href="' + esc(insta) + '" aria-label="Instagram">' + icon('instagram') + '</a>' : '') +
+        '<nav aria-label="Rodapé"><button data-go="1">Agendar horário</button><button data-jump="servicos">Serviços</button>' + (info.address ? '<button data-jump="local">Como chegar</button>' : '') + '</nav></footer>';
+  }
+  function plain(t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function serviceCards(query) {
+    var q = plain(query.trim());
+    var list = info.services.filter(function (s) { return !q || plain(s.name + ' ' + s.description).indexOf(q) >= 0; });
+    if (!list.length) return '<p class="muted" style="text-align:center;padding:20px 0">Nenhum serviço encontrado.</p>';
+    return list.map(function (s) {
+      var w = s.name.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/), letters = (w[0] || 'S')[0].toUpperCase() + (w[1] ? w[1][0].toLowerCase() : '');
+      return '<button class="service" data-service="' + esc(s.id) + '" aria-pressed="' + (pick.service === s) + '">' +
+        (s.photo ? '<img class="svc-photo" src="' + esc(s.photo) + '" alt="" loading="lazy">' : '<span class="svc-photo">' + esc(letters) + '</span>') +
+        '<span><span class="name">' + esc(s.name) + '</span>' + (s.description ? '<span class="desc">' + esc(s.description) + '</span>' : '') + '</span>' +
+        '<span class="price num"><b>' + price(s.price) + '</b><span>' + icon('clock') + U.duration(s.durationMinutes) + '</span></span></button>';
+    }).join('');
+  }
+  function closedNotice() {
+    var link = whatsLink('Oii! Quero agendar um horário.');
+    return '<div class="empty">' + icon('calendar') + '<p>A agenda online está fechada no momento.</p>' +
+      (link ? '<a class="btn whats" target="_blank" rel="noopener" href="' + esc(link) + '">' + icon('whatsapp') + 'Falar no WhatsApp</a>' : '') + '</div>';
   }
 
   // ---------- 1. serviço -----------------------------------------------
   function services() {
-    if (!info.services.length) {
-      var link = whatsLink('Oii! Quero agendar um horário.');
-      main.innerHTML = '<div class="empty">' + icon('calendar') + '<p>A agenda online está fechada no momento.</p>' +
-        (link ? '<a class="btn whats" target="_blank" rel="noopener" href="' + esc(link) + '">' + icon('whatsapp') + 'Falar no WhatsApp</a>' : '') + '</div>';
-      return;
-    }
-    main.innerHTML = '<h2>Escolha o serviço</h2><div class="stack" style="gap:12px">' + info.services.map(function (s) {
-      return '<button class="service" data-service="' + esc(s.id) + '" aria-pressed="' + (pick.service === s) + '">' +
-        (s.photo ? '<img class="thumb" src="' + esc(s.photo) + '" alt="">' : '<span class="thumb">' + icon('lash') + '</span>') +
-        '<span><span class="name">' + esc(s.name) + '</span><br><span class="muted">' + esc(s.description) + '</span></span>' +
-        '<span class="price num"><b>' + U.money(s.price) + '</b><span class="muted">' + U.duration(s.durationMinutes) + '</span></span></button>';
-    }).join('') + '</div>';
+    main.innerHTML = info.services.length
+      ? '<h2>Escolha o serviço</h2><div class="svc-list">' + serviceCards('') + '</div><div>' + backButton() + '</div>'
+      : closedNotice() + '<div>' + backButton() + '</div>';
   }
 
   // ---------- 2. data e horário ----------------------------------------
@@ -182,6 +256,25 @@
     document.getElementById('retry').addEventListener('click', retry);
   }
 
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'svc-search') document.getElementById('svc-list').innerHTML = serviceCards(e.target.value);
+  });
+  function toggle(btn, box) {
+    box.hidden = !box.hidden;
+    btn.setAttribute('aria-expanded', String(!box.hidden));
+  }
+  document.addEventListener('click', function (e) {
+    var menu = document.getElementById('site-menu'), jump = e.target.closest('[data-jump]');
+    if (e.target.closest('#menu')) return toggle(document.getElementById('menu'), menu);
+    if (menu && !menu.hidden) toggle(document.getElementById('menu'), menu);
+    if (jump) {
+      e.preventDefault();
+      document.getElementById(jump.dataset.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+    var hours = e.target.closest('#hours-btn');
+    if (hours) toggle(hours, document.getElementById('week'));
+    if (e.target.closest('#site-menu [data-go]')) show(1);
+  });
   main.addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b) return;
@@ -195,7 +288,13 @@
     else if (b.dataset.go) show(Number(b.dataset.go));
     else if (b.id === 'book') book(b);
     else if (b.id === 'ics') calendarFile();
-    else if (b.id === 'again') { pick.service = null; pick.date = pick.time = pick.notes = ''; show(1); }
+    else if (b.id === 'again') { pick.service = null; pick.date = pick.time = pick.notes = ''; show(0); }
+  });
+
+  window.addEventListener('popstate', function (e) {
+    if (!info) return;
+    // Depois de enviar, "voltar" vai para o início e não repete o pedido.
+    show(pick.step === 5 ? 0 : (e.state && e.state.step) || 0, true);
   });
 
   async function start() {
@@ -204,10 +303,13 @@
     try {
       await Store.init();
       info = await Store.public.info();
+      info.services.sort(function (x, y) { var a = plain(x.name), b = plain(y.name); return a < b ? -1 : a > b ? 1 : 0; });
     } catch (e) { return problem(e, start); }
     document.getElementById('business').textContent = info.businessName;
     document.title = 'Agende seu horário · ' + info.businessName;
-    show(1);
+    header();
+    history.replaceState({ step: 0 }, '');
+    show(0, true);
   }
   start();
 })();

@@ -18,7 +18,7 @@
   // Campos que as telas podem gravar. O resto (totais, datas) é calculado.
   var FIELDS = {
     settings: ['ownerName', 'businessName', 'whatsapp', 'address', 'workStart', 'workEnd', 'slotMinutes',
-      'defaultServiceDuration', 'bookingWindowDays', 'confirmTemplate', 'voltaTemplate', 'voltaDays', 'onboarded', 'linkOpen'],
+      'defaultServiceDuration', 'bookingWindowDays', 'confirmTemplate', 'voltaTemplate', 'voltaDays', 'onboarded', 'linkOpen', 'instagram', 'cover'],
     workingHours: ['weekday', 'startTime', 'endTime'],
     services: ['name', 'price', 'durationMinutes', 'description', 'photo', 'active'],
     clients: ['name', 'phone', 'notes', 'initialLastVisit', 'initialVisits', 'initialSpent', 'reactivatedAt', 'birthday'],
@@ -73,7 +73,7 @@
         workStart: '08:00', workEnd: '20:00', slotMinutes: 30, defaultServiceDuration: 120, bookingWindowDays: 30,
         confirmTemplate: 'Oii {nome}! Passando para confirmar seu horário na Tati Angelis:\n📅 {data} às {hora}\n✨ {serviço}\nQualquer coisa me avisa! 💕',
         voltaTemplate: 'Oii {nome}! Faz um tempinho que você não passa por aqui... Senti sua falta! 💕 Separei uma condição especial de 15% OFF para sua próxima manutenção. Quer que eu já reserve um horário?',
-        voltaDays: 45, onboarded: false, linkOpen: true
+        voltaDays: 45, onboarded: false, linkOpen: true, instagram: null, cover: null
       },
       workingHours: [0, 1, 2, 3, 4, 5, 6].map(function (d) {
         return { id: uid(), weekday: d, startTime: '08:00', endTime: '20:00' };
@@ -224,9 +224,10 @@
       var db = readLocal();
       return {
         businessName: db.settings.businessName, whatsapp: db.settings.whatsapp, address: db.settings.address,
-        linkOpen: db.settings.linkOpen,
+        linkOpen: db.settings.linkOpen, instagram: db.settings.instagram, cover: db.settings.cover,
+        hours: db.workingHours.slice().sort(function (a, b) { return a.weekday - b.weekday || a.startTime.localeCompare(b.startTime); }),
         services: db.services.filter(function (s) { return s.active && db.settings.linkOpen; })
-          .sort(function (a, b) { return a.price - b.price || a.name.localeCompare(b.name); })
+          .sort(function (a, b) { return a.name.localeCompare(b.name); })
       };
     },
     dates: async function (serviceId) {
@@ -296,7 +297,7 @@
     if (code === '23505') return new StoreError('Já existe um registro com esses dados (telefone ou horário repetido).', 'duplicate');
     if (code === '23503') return new StoreError('Este serviço já tem agendamentos. Desative-o em vez de excluir.', 'in_use');
     if (code === '23514' || code === '22P02' || code === '23502') return new StoreError('Algum campo tem um valor inválido.');
-    if (code === 'PGRST205' || code === 'PGRST204' || code === '42P01' || code === '42703') return new StoreError('O banco está desatualizado. Rode o arquivo supabase/002_funcoes.sql.', 'schema');
+    if (code === 'PGRST205' || code === 'PGRST204' || code === '42P01' || code === '42703') return new StoreError('O banco está desatualizado. Rode os arquivos que faltam da pasta supabase, na ordem dos números.', 'schema');
     if (code === 'PGRST116') return new StoreError('Esse registro não existe mais. Atualize a página.');
     if (code === '42501' || code === 'PGRST301' || code === 'PGRST303') return new StoreError('Sua sessão expirou. Entre de novo.', 'auth');
     if (code === 'invalid_credentials') return new StoreError('E-mail ou senha incorretos.', 'auth');
@@ -376,6 +377,7 @@
       var r = await rpc('get_public_info');
       var info = fromRow(r);
       info.services = r.services.map(fromRow);
+      info.hours = (r.hours || []).map(fromRow);
       return info;
     },
     dates: async function (serviceId) {
