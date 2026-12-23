@@ -141,6 +141,55 @@
   }
 
   // =================================================================
+  // AVISOS NO CELULAR
+  // =================================================================
+  var push = { state: 'off' }; // off | on | denied | install | none
+  function pushSupported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function keyBytes(k) {
+    var raw = atob(k.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((k.length + 3) % 4));
+    return Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+  }
+  async function pushSubscribe() {
+    var reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      var key = await Store.pushKey();
+      if (!key) U.fail('Os avisos ainda não foram configurados no servidor.');
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    }
+    await Store.savePush(sub);
+    push.state = 'on';
+  }
+  /** Descobre a situação deste aparelho e, se já autorizado, renova o registro. */
+  async function pushCheck() {
+    if (Store.mode === 'local') { push.state = 'none'; return; }
+    if (!pushSupported()) {
+      // No iPhone só funciona no app instalado na Tela de Início.
+      push.state = /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? 'install' : 'none';
+      return;
+    }
+    if (Notification.permission === 'denied') { push.state = 'denied'; return; }
+    if (Notification.permission === 'granted' && pref('avisos') !== 'nao') {
+      try { await pushSubscribe(); } catch (e) { push.state = 'off'; }
+    }
+  }
+  async function pushRemove() {
+    if (!pushSupported()) return;
+    var reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await Store.removePush(sub.endpoint); await sub.unsubscribe(); }
+    push.state = 'off';
+  }
+  function pushCard() {
+    var text = { on: 'Ligados neste aparelho. Você recebe um aviso a cada agendamento pelo link.', off: 'Receba um aviso a cada agendamento pelo link, mesmo com o app fechado.',
+      denied: 'Bloqueados neste aparelho. Libere as notificações deste app nas configurações do celular e abra o app de novo.',
+      install: 'No iPhone, primeiro instale o app: no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra pelo ícone.', none: 'Este navegador não recebe avisos. Use o Chrome no Android ou o app instalado no iPhone.' }[push.state];
+    return '<section class="card row wrap" id="push-card"><div class="grow" style="flex-basis:220px"><h2>Avisos no celular</h2><p class="muted">' + text + '</p></div>' +
+      (push.state === 'off' ? '<button class="btn pink" data-act="pushOn">' + icon('bell') + 'Ativar avisos</button>' : '') +
+      (push.state === 'on' ? '<button class="btn ghost" data-act="pushTest">' + icon('bell') + 'Enviar teste</button><button class="btn ghost" data-act="pushOff">Desligar</button>' : '') + '</section>';
+  }
+
+  // =================================================================
   // TELAS
   // =================================================================
   var views = {};
@@ -157,6 +206,8 @@
       kpi('Agendamentos hoje', todayCount) + kpi('Faturamento do mês', money(income(t.slice(0, 7)))) +
       kpi('Clientes ativas (60 dias)', active) + kpi('Para reativar', toReactivate().length) + '</div>' +
       (pend ? '<div class="notice">' + icon('clock') + '<span class="grow"><b>' + pend + (pend > 1 ? ' agendamentos esperam' : ' agendamento espera') + '</b> sua confirmação.</span></div>' : '') +
+      (Store.mode === 'supabase' && (push.state === 'off' || push.state === 'install') && !pref('avisos') ? '<div class="notice pink">' + icon('bell') + '<span class="grow"><b>Saiba na hora</b> quando uma cliente agendar.</span>' +
+        (push.state === 'off' ? '<button class="btn pink sm" data-act="pushOn">Ativar avisos</button>' : '<a class="btn ghost sm" href="#config">Como ativar</a>') + '</div>' : '') +
       birthdays(0).map(function (b) { return '<div class="notice pink">' + icon('gift') + '<span class="grow"><b>' + esc(b.client.name) + '</b> faz aniversário hoje.</span><button class="btn ghost sm" data-act="birthdayMsg" data-id="' + b.client.id + '">Dar parabéns</button></div>'; }).join('') +
       '<div class="cols"><section class="card"><header><h2>Próximos agendamentos</h2><a class="btn ghost sm" href="#agenda">Ver agenda</a></header>' +
       (next.length ? '<ul class="list">' + next.slice(0, 6).map(function (a) {
@@ -591,7 +642,7 @@
       '<p class="form-error" role="alert" hidden></p><div class="save-bar"><button class="btn primary" type="submit">Salvar configurações</button></div></form>' +
       (Store.mode === 'local'
         ? '<section class="card row wrap"><div class="grow"><h2>Dados deste navegador</h2><p class="muted">Apaga tudo e volta aos primeiros passos.</p></div><button class="btn ghost" data-act="erase">' + icon('trash') + 'Apagar dados</button></section>'
-        : '<section class="card row wrap"><div class="grow"><h2>Conta</h2><p class="muted">Troque a senha de acesso ao painel.</p></div><button class="btn ghost" data-act="password">' + icon('lock') + 'Alterar senha</button></section>');
+        : pushCard() + '<section class="card row wrap"><div class="grow"><h2>Conta</h2><p class="muted">Troque a senha de acesso ao painel.</p></div><button class="btn ghost" data-act="password">' + icon('lock') + 'Alterar senha</button></section>');
   };
   function thumb(s) { return s.photo ? '<img class="thumb" src="' + esc(s.photo) + '" alt="">' : '<span class="thumb">' + icon('lash') + '</span>'; }
   function slotOptions(current) {
@@ -885,6 +936,7 @@
     if (old && form) { Object.keys(old).forEach(function (k) { form.elements[k].value = old[k]; }); state.dirty = dirty; }
   }
 
+  function redrawAny() { if (state.screen === 'config') redrawConfig(); else render(); }
   function closeModals() { document.querySelectorAll('dialog[open]').forEach(function (d) { d.close(); }); }
 
   // =================================================================
@@ -1136,7 +1188,26 @@
         }
       });
     },
-    logout: async function () { await Store.signOut(); }
+    pushOn: async function () {
+      // O pedido de permissão precisa vir direto do toque.
+      if (await Notification.requestPermission() !== 'granted') {
+        push.state = Notification.permission === 'denied' ? 'denied' : 'off';
+        U.toast('Sem a permissão, o celular não mostra os avisos.', 'error');
+        return redrawAny();
+      }
+      try { await pushSubscribe(); } catch (e) {
+        if (e.name === 'StoreError' || e.name === 'FormError') { U.toast(e.message, 'error'); return; }
+        U.toast('Este aparelho não conseguiu ligar os avisos. Tente pelo Chrome.', 'error'); return;
+      }
+      pref('avisos', 'sim');
+      redrawAny();
+      await Store.testPush();
+      U.toast('Avisos ligados. Um teste chega em instantes.');
+    },
+    pushTest: async function () { await Store.testPush(); U.toast('Teste enviado. Chega em instantes.'); },
+    pushOff: async function () { await pushRemove(); pref('avisos', 'nao'); redrawAny(); U.toast('Avisos desligados neste aparelho.'); },
+    // Ao sair, este aparelho para de receber avisos com nome de cliente.
+    logout: async function () { try { await pushRemove(); } catch (e) { /* sem internet: sai mesmo assim */ } await Store.signOut(); }
   };
   function drawHours() { state.dirty = true; document.getElementById('hours').innerHTML = hoursEditor(); }
 
@@ -1252,6 +1323,16 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
+  /** Toque na notificação: abre a agenda no dia do agendamento. */
+  function goToDay(day) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return;
+    state.date = day;
+    if (location.hash === '#agenda') render(); else location.hash = 'agenda';
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+    onRemoteChange();
+    goToDay(e.data && e.data.day);
+  });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.body.classList.remove('menu-open'); });
 
   // Mudança vinda de fora (link público ou outro aparelho).
@@ -1380,7 +1461,10 @@
     if (!subscribed) { subscribed = true; Store.subscribe(onRemoteChange); }
     if (!db().settings.onboarded) return onboarding();
     layout();
+    var day = new URLSearchParams(location.search).get('dia');
+    if (day) { history.replaceState(null, '', location.pathname + '#agenda'); goToDay(day); }
     route();
+    pushCheck().then(function () { if (state.screen === 'painel' || state.screen === 'config') redrawAny(); });
   }
 
   (async function () {

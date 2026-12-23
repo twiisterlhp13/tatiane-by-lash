@@ -539,6 +539,15 @@
       return Store.save('blocks', b);
     },
 
+    // ---- avisos no celular (só no modo Supabase) ----
+    pushKey: function () { return run(sb.rpc('get_push_key')); },
+    savePush: function (sub) {
+      var j = sub.toJSON();
+      return run(sb.from('push_subscriptions').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }));
+    },
+    removePush: function (endpoint) { return run(sb.from('push_subscriptions').delete().eq('endpoint', endpoint)); },
+    testPush: function () { return run(sb.rpc('send_test_push')); },
+
     // ---- só no modo local ----
     loadSample: async function () {
       var db = window.Seed.build(emptyDb(), uid);
