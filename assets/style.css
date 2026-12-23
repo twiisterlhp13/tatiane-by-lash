@@ -175,9 +175,9 @@ button.item:hover .name { color: var(--pink-strong); }
 .cal-day[aria-pressed=true] { background: #fff; color: var(--pink); font-weight: 700; }
 .marks { display: flex; gap: 3px; height: 15px; }
 .marks i { min-width: 15px; padding: 0 4px; border-radius: 5px; background: #8F0044; color: #fff; font: 650 10px/15px var(--font); text-align: center; }
-.marks i.block { min-width: 8px; padding: 0; background: #FFC857; }
+.marks i.block { min-width: 8px; padding: 0; background: var(--ink); }
 .cal-day[aria-pressed=true] .marks i:not(.block) { background: var(--pink); }
-.cal-day[aria-pressed=true] .marks i.block { background: var(--amber); }
+.cal-day[aria-pressed=true] .marks i.block { background: var(--ink); }
 .cal-foot { display: flex; justify-content: space-between; margin-top: 10px; }
 .cal-foot button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #fff; font-size: 13px; font-weight: 600; }
 .cal-foot button:hover { background: rgb(0 0 0 / .14); }
@@ -192,11 +192,15 @@ button.appt:hover { border-color: var(--hint); }
 .appt.pendente::before { background: var(--amber); }
 .appt.confirmado::before { background: var(--pink); }
 .appt.concluido::before { background: var(--green); }
-.appt.block::before { background: var(--ink); }
+.appt.block { border-color: var(--ink); background: var(--ink); color: #fff; }
+.appt.block::before { background: #fff; }
+:is(.slot-card, .appt).block .btn { background: transparent; border-color: #71717A; color: #fff; }
+:is(.slot-card, .appt).block .btn:hover { background: #27272A; border-color: #fff; }
 .appt.cancelado .name, .appt.faltou .name { text-decoration: line-through; color: var(--muted); }
 .appt > .right { display: grid; justify-items: end; align-content: space-between; gap: 6px; grid-row: 1 / span 2; grid-column: 2; }
 .appt .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--muted); font-size: 14px; }
 .appt .meta .ico { width: 15px; height: 15px; }
+.appt.block .meta { color: #D4D4D8; }
 
 /* grade de horários: o card usa "span N" para atravessar N slots */
 .slots { display: grid; grid-template-columns: 58px minmax(0, 1fr); grid-auto-rows: minmax(54px, auto); padding: 8px 16px 8px 8px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
@@ -208,7 +212,8 @@ button.appt:hover { border-color: var(--hint); }
 .slot-card { grid-column: 2; display: flex; align-items: flex-start; gap: 8px; margin: 3px 0; padding: 7px 6px 7px 14px; border: 1px solid var(--pink-line); border-left: 4px solid var(--pink); border-radius: 12px; background: var(--pink-soft); overflow: hidden; }
 .slot-card.pendente { border-left-color: var(--amber); }
 .slot-card.concluido { border-color: #A7F3D0; border-left-color: var(--green); background: var(--green-soft); }
-.slot-card.block { border-color: #FDE68A; border-left-color: var(--amber); background: var(--amber-soft); }
+.slot-card.block { border-color: var(--ink); background: var(--ink); color: #fff; }
+.slot-card.block .info small { color: #D4D4D8; }
 .slot-card .tag { background: #fff; }
 .slot-card .info { display: flex; flex-direction: column; align-items: flex-start; flex: 1; border: 0; padding: 0; background: none; text-align: left; line-height: 1.35; align-self: stretch; }
 .slot-card .info small { display: block; color: #52525B; font-size: 13px; }
