@@ -9,22 +9,22 @@ const CATEGORIAS = [
 const TAM = ['8 mm', '9 mm', '10 mm', '11 mm', '12 mm', '13 mm', '14 mm', 'Mix 8 a 14'];
 
 const PRODUTOS = [
-  { id: 'fio', cat: 'cilios', nome: 'Fio a fio clássico', info: 'Caixinha com 16 linhas, espessura 0.15', preco: 34.9, est: 24, op: { Curvatura: ['C', 'D'], Tamanho: TAM } },
-  { id: 'russo', cat: 'cilios', nome: 'Volume russo', info: 'Caixinha com 16 linhas, espessura 0.07', preco: 36.9, est: 30, dest: 1, op: { Curvatura: ['C', 'CC', 'D'], Tamanho: TAM } },
-  { id: 'mega', cat: 'cilios', nome: 'Mega volume', info: 'Caixinha com 16 linhas, espessura 0.03', preco: 39.9, est: 12, dest: 1, novo: 1, op: { Curvatura: ['C', 'CC', 'D'], Tamanho: TAM } },
-  { id: 'ipsilon', cat: 'cilios', nome: 'Volume brasileiro Y', info: 'Fios em Y prontos, 12 linhas', preco: 38.9, est: 18, de: 44.9, op: { Curvatura: ['C', 'D'], Tamanho: TAM } },
-  { id: 'fox', cat: 'cilios', nome: 'Efeito fox', info: 'Base reta e ponta alta, espessura 0.07', preco: 42.9, est: 3, novo: 1, op: { Curvatura: ['L', 'M'], Tamanho: TAM } },
-  { id: 'cola', cat: 'colas', nome: 'Cola preta rápida', info: 'Frasco de 5 ml, para quem já tem prática', preco: 89.9, est: 9, dest: 1, urg: 1 },
-  { id: 'cola3', cat: 'colas', nome: 'Cola preta iniciante', info: 'Frasco de 5 ml, secagem mais lenta', preco: 79.9, est: 7, urg: 1 },
-  { id: 'primer', cat: 'colas', nome: 'Primer', info: 'Frasco de 15 ml, limpa antes da aplicação', preco: 32.9, est: 14, novo: 1 },
-  { id: 'removedor', cat: 'colas', nome: 'Removedor em creme', info: 'Pote de 5 g, não escorre', preco: 29.9, est: 11, de: 36.9, urg: 1 },
-  { id: 'pcurva', cat: 'pincas', nome: 'Pinça curva para volume', info: 'Aço inox, fecha até a ponta', preco: 64.9, est: 6, dest: 1 },
-  { id: 'preta', cat: 'pincas', nome: 'Pinça reta de isolamento', info: 'Aço inox, ponta fina', preco: 54.9, est: 8, novo: 1 },
-  { id: 'pads', cat: 'descartaveis', nome: 'Pads de gel', info: 'Pacote com 50 pares', preco: 44.9, est: 20, dest: 1, urg: 1 },
-  { id: 'fita', cat: 'descartaveis', nome: 'Fita microporosa', info: 'Rolo de 12 mm por 9 m', preco: 8.9, est: 40, urg: 1 },
-  { id: 'escova', cat: 'descartaveis', nome: 'Escovinhas', info: 'Pacote com 50 unidades', preco: 14.9, est: 35, de: 18.9, op: { Cor: ['Preta', 'Rosa'] } },
-  { id: 'kit', cat: 'kits', nome: 'Kit socorro', info: 'Cola rápida, pads, fita e escovinhas', preco: 139.9, est: 5, dest: 1, urg: 1 },
-  { id: 'kitini', cat: 'kits', nome: 'Kit primeira aplicação', info: 'Fio a fio, cola iniciante, 2 pinças e descartáveis', preco: 269.9, est: 4 }
+  { id: 'fio', cat: 'cilios', nome: 'Fio a fio clássico', info: 'Caixinha com 16 linhas, espessura 0.15', preco: 34.9, custo: 15.5, min: 8, est: 24, op: { Curvatura: ['C', 'D'], Tamanho: TAM } },
+  { id: 'russo', cat: 'cilios', nome: 'Volume russo', info: 'Caixinha com 16 linhas, espessura 0.07', preco: 36.9, custo: 16.9, min: 10, est: 30, dest: 1, op: { Curvatura: ['C', 'CC', 'D'], Tamanho: TAM } },
+  { id: 'mega', cat: 'cilios', nome: 'Mega volume', info: 'Caixinha com 16 linhas, espessura 0.03', preco: 39.9, custo: 18.5, min: 6, est: 12, dest: 1, novo: 1, op: { Curvatura: ['C', 'CC', 'D'], Tamanho: TAM } },
+  { id: 'ipsilon', cat: 'cilios', nome: 'Volume brasileiro Y', info: 'Fios em Y prontos, 12 linhas', preco: 38.9, custo: 17.9, min: 6, est: 18, de: 44.9, op: { Curvatura: ['C', 'D'], Tamanho: TAM } },
+  { id: 'fox', cat: 'cilios', nome: 'Efeito fox', info: 'Base reta e ponta alta, espessura 0.07', preco: 42.9, custo: 19.9, min: 5, est: 3, novo: 1, op: { Curvatura: ['L', 'M'], Tamanho: TAM } },
+  { id: 'cola', cat: 'colas', nome: 'Cola preta rápida', info: 'Frasco de 5 ml, para quem já tem prática', preco: 89.9, custo: 42, min: 4, est: 9, dest: 1, urg: 1 },
+  { id: 'cola3', cat: 'colas', nome: 'Cola preta iniciante', info: 'Frasco de 5 ml, secagem mais lenta', preco: 79.9, custo: 36, min: 3, est: 7, urg: 1 },
+  { id: 'primer', cat: 'colas', nome: 'Primer', info: 'Frasco de 15 ml, limpa antes da aplicação', preco: 32.9, custo: 12.5, min: 4, est: 14, novo: 1 },
+  { id: 'removedor', cat: 'colas', nome: 'Removedor em creme', info: 'Pote de 5 g, não escorre', preco: 29.9, custo: 11.9, min: 4, est: 11, de: 36.9, urg: 1 },
+  { id: 'pcurva', cat: 'pincas', nome: 'Pinça curva para volume', info: 'Aço inox, fecha até a ponta', preco: 64.9, custo: 27, min: 2, est: 6, dest: 1 },
+  { id: 'preta', cat: 'pincas', nome: 'Pinça reta de isolamento', info: 'Aço inox, ponta fina', preco: 54.9, custo: 22, min: 2, est: 8, novo: 1 },
+  { id: 'pads', cat: 'descartaveis', nome: 'Pads de gel', info: 'Pacote com 50 pares', preco: 44.9, custo: 19.5, min: 6, est: 20, dest: 1, urg: 1 },
+  { id: 'fita', cat: 'descartaveis', nome: 'Fita microporosa', info: 'Rolo de 12 mm por 9 m', preco: 8.9, custo: 2.9, min: 10, est: 40, urg: 1 },
+  { id: 'escova', cat: 'descartaveis', nome: 'Escovinhas', info: 'Pacote com 50 unidades', preco: 14.9, custo: 5.2, min: 8, est: 35, de: 18.9, op: { Cor: ['Preta', 'Rosa'] } },
+  { id: 'kit', cat: 'kits', nome: 'Kit socorro', info: 'Cola rápida, pads, fita e escovinhas', preco: 139.9, custo: 63, min: 2, est: 5, dest: 1, urg: 1 },
+  { id: 'kitini', cat: 'kits', nome: 'Kit primeira aplicação', info: 'Fio a fio, cola iniciante, 2 pinças e descartáveis', preco: 269.9, custo: 121, min: 1, est: 4 }
 ];
 
 /* Regiões da entrega expressa. "de" e "ate" são os 3 primeiros números do CEP.
@@ -108,7 +108,9 @@ const ZONAS = [
 
 const CONFIG = {
   whatsapp: '', pixChave: '', pixNome: 'Tatiane by Lash', cnpj: '', endereco: '', instagram: '',
-  abre: '08:00', fecha: '20:00', expressa: true,
+  expressa: true, pausada: false, aviso: '', site: 'https://tatiane-by-lash-loja.vercel.app',
+  dias: Array.from({ length: 7 }, () => ({ on: true, abre: '08:00', fecha: '20:00' })),
+  meta: 5000, cicloPadrao: 25, taxas: { pix: 0, dinheiro: 0, debito: 0, credito: 0 }, msgs: {},
   // tempo = preparo + percurso. Preparo inclui separar o pedido e o motoboy chegar.
   preparo: 15, kmh: 30, limiteKm: 40,
   // frete = base + valor por km, com um mínimo
@@ -124,19 +126,36 @@ const ETAPAS = [
 
 /* ---------- memória do navegador (versão de teste, sem servidor) ---------- */
 let bd = null;
-function exemplos() {
-  const agora = Date.now(), min = 60000;
-  return [
-    { num: 103, exemplo: 1, criado: agora - 4 * min, status: 'novo', entrega: 'expressa', zona: 'Tatuapé', prazo: 45, nome: 'Camila (exemplo)', tel: '11955550101', end: 'Rua Exemplo, 100, ap 32', cep: '03310-000', itens: [{ id: 'cola', nome: 'Cola preta rápida', op: '', q: 1, preco: 89.9 }], frete: 26 },
-    { num: 102, exemplo: 1, criado: agora - 21 * min, pagoEm: agora - 17 * min, status: 'pago', entrega: 'expressa', zona: 'Bela Vista', prazo: 65, nome: 'Renata (exemplo)', tel: '11955550102', end: 'Avenida Exemplo, 45, sala 8', cep: '01310-000', itens: [{ id: 'russo', nome: 'Volume russo', op: 'D, 11 mm', q: 2, preco: 36.9 }, { id: 'pads', nome: 'Pads de gel', op: '', q: 1, preco: 44.9 }], frete: 41 },
-    { num: 101, exemplo: 1, criado: agora - 200 * min, pagoEm: agora - 190 * min, status: 'entregue', entrega: 'correio', zona: 'Brasil', nome: 'Juliana (exemplo)', tel: '19955550103', end: 'Rua Exemplo, 7', cep: '13010-000', itens: [{ id: 'kitini', nome: 'Kit primeira aplicação', op: '', q: 1, preco: 269.9 }], frete: 18.9 }
-  ];
+/** Espalha o estoque de exemplo pelas combinações de curvatura e tamanho. */
+function prepararProdutos(l) {
+  l.forEach((p, n) => {
+    p.custo ??= 0; p.min ??= 0; const c = combos(p);
+    if (!c.length) { delete p.vs; return; }
+    if (!p.vs) { p.vs = {}; let r = p.est; c.forEach(k => { p.vs[k] = 0; }); for (let i = 0; r > 0 && i < 500; i++) { const k = c[(i * 7 + n) % c.length]; p.vs[k]++; r--; } }
+    somarEstoque(p);
+  });
+  return l;
 }
 function carregar() {
-  const calc = () => bd.zonas.forEach(calcular);
-  const base = { config: { ...CONFIG }, produtos: structuredClone(PRODUTOS), zonas: structuredClone(ZONAS), pedidos: exemplos(), sacola: [], cliente: {}, meus: [], cep: '' };
-  try { const s = JSON.parse(localStorage.getItem(CHAVE)); if (s) { bd = { ...base, ...s, config: { ...CONFIG, ...s.config } }; if (!bd.zonas[0] || !bd.zonas[0].km) bd.zonas = base.zonas; calc(); return; } } catch (e) { /* sem memória: segue com o exemplo */ }
-  bd = base; calc();
+  const zonas = structuredClone(ZONAS), config = structuredClone(CONFIG);
+  bd = { v: 4, config, produtos: prepararProdutos(structuredClone(PRODUTOS)), zonas, pedidos: [], despesas: [], cupons: [{ cod: 'BEMVINDA10', tipo: 'pct', valor: 10, min: 80, max: 0, ate: '', usos: 0, ativo: true }], movs: [], fichas: {}, fornecedores: [], sacola: [], cliente: {}, meus: [], cep: '', cupom: '' };
+  zonas.forEach(calcular);
+  let s = null; try { s = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { /* sem memória: segue com o exemplo */ }
+  if (s) aplicar(s); else Object.assign(bd, dadosExemplo(bd.produtos, zonas));
+  gerarFixas(); bd.zonas.forEach(calcular);
+}
+/** Junta dados guardados (ou um backup) ao formato atual, sem perder nada de versões antigas. */
+function aplicar(s) {
+  const ex = dadosExemplo(bd.produtos, bd.zonas), c = { ...bd.config, ...s.config };
+  c.taxas = { ...CONFIG.taxas, ...c.taxas }; if (!Array.isArray(c.dias)) c.dias = structuredClone(CONFIG.dias);
+  if (s.v !== 4 && s.config && s.config.abre) c.dias = c.dias.map(() => ({ on: true, abre: s.config.abre, fecha: s.config.fecha }));
+  Object.keys(bd).forEach(k => { if (s[k] !== undefined && k !== 'config' && k !== 'v') bd[k] = s[k]; });
+  bd.config = c; if (!bd.zonas[0] || !bd.zonas[0].km) bd.zonas = structuredClone(ZONAS);
+  if (s.v !== 4) {
+    bd.produtos.forEach(p => { const o = PRODUTOS.find(x => x.id === p.id); if (o) { p.custo ??= o.custo; p.min ??= o.min; } });
+    const meus = bd.pedidos.filter(p => !p.exemplo); if (meus.length) bd.pedidos = meus; else Object.assign(bd, ex);
+  }
+  prepararProdutos(bd.produtos);
 }
 function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(bd)); } catch (e) { if (bd.produtos.some(p => p.foto)) avisar('A memória deste aparelho encheu. Use menos fotos no teste.'); } }
 
@@ -169,8 +188,8 @@ function expressa(cep, agora = agoraSp()) {
   const z = atendidas().find(z => +n.slice(0, 3) >= z.de && +n.slice(0, 3) <= z.ate);
   if (!z) return { ok: false, motivo: 'fora' };
   if (!c.expressa) return { ok: false, motivo: 'pausada', z };
-  if (agora < minutos(c.abre) || agora >= minutos(c.fecha))
-    return { ok: true, z, fechado: true, texto: `Agora a expressa está fechada. Seu pedido sai a partir das ${c.abre}.` };
+  const f = funcionamento(agora);
+  if (!f.aberto) return f.volta ? { ok: true, z, fechado: true, volta: f.volta, texto: `Agora a expressa está fechada. Seu pedido sai ${f.volta}.` } : { ok: false, motivo: 'pausada', z };
   return { ok: true, z, chega: relogio(agora + z.max), texto: `Pagando agora, chega até ${relogio(agora + z.max)}.` };
 }
 const freteCorreio = cep => /^[01]/.test(digitos(cep)) ? bd.config.correioSp : bd.config.correioBr;

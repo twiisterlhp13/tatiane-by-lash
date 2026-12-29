@@ -14,7 +14,7 @@ const mascaraCep = v => { v = digitos(v).slice(0, 8); return v.length > 5 ? v.sl
 function respostaCep() {
   if (digitos(bd.cep).length !== 8) return '';
   const e = expressa(bd.cep);
-  if (e.ok) return `<p class="res">${ic('raio')}<span><b>${e.fechado ? `Expressa em até ${e.z.max} min` : 'Chega até ' + e.chega}</b>${h(e.z.nome)}, frete ${real(e.z.frete)}. ${e.fechado ? `Fechada agora: sai a partir das ${h(bd.config.abre)}.` : 'Conta a partir do Pix confirmado.'}</span></p>`;
+  if (e.ok) return `<p class="res">${ic('raio')}<span><b>${e.fechado ? `Expressa em até ${e.z.max} min` : 'Chega até ' + e.chega}</b>${h(e.z.nome)}, frete ${real(e.z.frete)}. ${e.fechado ? `Fechada agora: sai ${h(e.volta)}.` : 'Conta a partir do Pix confirmado.'}</span></p>`;
   if (e.motivo === 'pausada') return `<p class="res">${ic('caixa')}<span><b>Expressa pausada agora</b>Você ainda pode receber pelos Correios.</span></p>`;
   return `<p class="res">${ic('caixa')}<span><b>Enviamos pelos Correios</b>Seu CEP fica fora da área da expressa. Frete ${real(freteCorreio(bd.cep))}.</span></p>`;
 }
@@ -35,12 +35,18 @@ function listaProdutos() {
   return (curva ? `<p class="ativo">Curvatura ${curva}<button data-a="curva" data-id="">Limpar</button></p>` : '') + (l.map(cartao).join('') || `<p class="vazio">Nenhum produto encontrado. Tente outro nome ou veja todos.</p>`);
 }
 const trilho = (id, t, l) => l.length ? `<section class="trilho"><div class="cab"><h2>${t}</h2><div class="setas"><button data-a="rolar" data-id="-1" aria-label="Anteriores">${ic('volta')}</button><button data-a="rolar" data-id="1" aria-label="Próximos">${ic('vai')}</button></div></div><div class="fila" id="${id}" tabindex="0" role="group" aria-label="${t}">${l.map(cartao).join('')}</div></section>` : '';
+/** "Todos os dias, das 08:00 às 20:00" ou só os dias que abrem. */
+function horario() {
+  const d = bd.config.dias, on = d.map((x, i) => x.on ? i : -1).filter(i => i >= 0); if (!on.length) return '';
+  const iguais = on.every(i => d[i].abre === d[on[0]].abre && d[i].fecha === d[on[0]].fecha);
+  return iguais ? `${on.length === 7 ? 'Todos os dias' : on.map(i => SEMANA[i]).join(', ')}, das ${h(d[on[0]].abre)} às ${h(d[on[0]].fecha)}.` : on.map(i => `${SEMANA[i]} ${h(d[i].abre)} às ${h(d[i].fecha)}`).join(', ') + '.';
+}
 const DEPTOS = [['tudo', 'Todos'], ...CATEGORIAS, ['promo', 'Promoções'], ['urgente', 'Socorro agora']];
 
 function verLoja() {
   const c = bd.config, rep = bd.meus[0], zs = [...atendidas()].sort((a, b) => a.max - b.max), rapida = zs[0], grupos = [...new Set(zs.map(z => z.grupo))], v = visiveis();
   $('#app').innerHTML = `
-  <p class="faixa">${rapida ? `<span>${h(rapida.grupo)} a partir de ${rapida.max} minutos</span>` : ''}<span>Enviamos para todo o Brasil</span></p>
+  <p class="faixa">${c.pausada ? '<span>Loja em pausa: estamos sem receber pedidos agora</span>' : c.aviso ? `<span>${h(c.aviso)}</span>` : rapida ? `<span>${h(rapida.grupo)} a partir de ${rapida.max} minutos</span>` : ''}<span>Enviamos para todo o Brasil</span></p>
   <header class="topo"><a class="nome" href="#inicio" data-a="inicio" aria-label="Tatiane by Lash, início">${marca()}</a>
     <label class="busca">${ic('busca')}<input id="busca" type="search" placeholder="Buscar cola, pinça, D 11" aria-label="Buscar produto" value="${h(busca)}"></label>
     <button class="local" data-a="ircep">${ic('pino')}<span><small>Entregar em</small><b id="tcep">${textoCep()}</b></span></button>
@@ -55,7 +61,7 @@ function verLoja() {
   <section class="curvas"><h2>Compre pela curvatura</h2><div>${Object.entries(CURVAS).map(([k, x]) => `<button data-a="curva" data-id="${k}">${fio(k)}<b>${k}</b><span>${x[2]}</span></button>`).join('')}</div></section>
   ${trilho('novos', 'Lançamentos', v.filter(p => p.novo))}
   <section class="express" id="entrega"><img src="img/expressa.webp" alt="Sacola preta da Tatiane by Lash com produtos" width="1400" height="1120" loading="lazy"><div><h2>Do estoque à sua maca, sem parar o atendimento</h2>
-    <p>Pix confirmado, pedido separado, motoboy a caminho. Todos os dias, das ${h(c.abre)} às ${h(c.fecha)}.</p>
+    <p>Pix confirmado, pedido separado, motoboy a caminho. ${horario()}</p>
     ${grupos.map((g, i) => { const l = zs.filter(z => z.grupo === g), t = l.at(-1).max; return `<details ${i ? '' : 'open'}><summary><span>${h(g)}</span><b>${l[0].max === t ? t : l[0].max + ' a ' + t} min</b>${ic('mais')}</summary><ul>${l.map(z => `<li><span>${h(z.nome)}</span><b>${z.max} min</b><i>${real(z.frete)}</i></li>`).join('')}</ul></details>`; }).join('')}<small>Prazo máximo estimado, contado do Pix confirmado. Trânsito e chuva podem atrasar.</small></div></section>
   ${trilho('promos', 'Promoções', v.filter(p => p.de > p.preco))}
   <section class="vitrine" id="produtos"><div class="cab"><h2>Loja completa</h2></div>
@@ -77,11 +83,18 @@ function verProduto(id) {
   const e = expressa(bd.cep);
   abrirFolha(`<button class="fecha" data-a="fechar" aria-label="Fechar">${ic('x')}</button><div class="det"><div class="foto">${foto(p)}</div><form id="fprod" data-id="${h(id)}"><h2>${h(p.nome)}</h2><p>${h(p.info)}</p><p class="preco">${preco(p)}</p>
     ${Object.entries(p.op || {}).map(([n, v]) => `<fieldset><legend>${h(n)}</legend>${v.map((o, i) => `<label><input type="radio" name="${h(n)}" value="${h(o)}" ${(curva && v.includes(curva) ? o === curva : i === 0 && v.length < 4) ? 'checked' : ''} required><span>${h(o)}</span></label>`).join('')}</fieldset>`).join('')}
-    <p class="erro" role="alert"></p><button class="forte" ${p.est < 1 ? 'disabled' : ''}>${p.est < 1 ? 'Esgotado' : 'Pôr na sacola'}</button>${e.ok ? `<p class="mini">${ic('raio')}${h(e.texto)}</p>` : ''}</form></div>`, 'larga');
+    <p class="erro" role="alert"></p><button class="forte" ${p.est < 1 ? 'disabled' : ''}>${p.est < 1 ? 'Esgotado' : 'Pôr na sacola'}</button>${e.ok ? `<p class="mini">${ic('raio')}${h(e.texto)}</p>` : ''}</form></div>`, 'larga'); marcarEsgotados();
+}
+/** Risca o que está esgotado na combinação escolhida. */
+function marcarEsgotados() {
+  const f = $('#fprod'), p = f && produto(f.dataset.id); if (!p || !p.vs) return;
+  const gs = Object.keys(p.op), ult = gs.at(-1), antes = gs.slice(0, -1).map(g => f.elements[g].value);
+  f.querySelectorAll(`[name="${CSS.escape(ult)}"]`).forEach(i => { const tem = antes.every(Boolean) ? (p.vs[[...antes, i.value].join(', ')] || 0) > 0 : true; i.disabled = !tem; if (!tem) i.checked = false; });
 }
 function adicionar(id, op = '', q = 1) {
   const p = produto(id); if (!p) return false;
-  if (naSacola(id) + q > p.est) { avisar(p.est ? `Só temos ${p.est} em estoque.` : 'Produto esgotado.'); return false; }
+  const tem = estoque(p, op), ja = bd.sacola.filter(i => i.id === id && i.op === op).reduce((t, i) => t + i.q, 0);
+  if (ja + q > tem) { avisar(tem ? `Só temos ${tem} em estoque${op ? ' em ' + op : ''}.` : 'Essa opção está esgotada.'); return false; }
   const i = bd.sacola.find(i => i.id === id && i.op === op);
   if (i) i.q += q; else bd.sacola.push({ id, nome: p.nome, op, q, preco: p.preco });
   salvar(); contar(); return true;
@@ -112,9 +125,10 @@ function opcoesEntrega() {
   return l;
 }
 function blocoEntrega() {
-  const l = opcoesEntrega(), s = l.find(o => o.k === entrega), t = sacolaTotal();
+  const l = opcoesEntrega(), s = l.find(o => o.k === entrega), t = sacolaTotal(), x = bd.cupom ? cupom(bd.cupom, t, s.f) : {}, cp = x.erro ? {} : x, f = cp.c ? cp.frete : s.f;
   return `<fieldset class="modo"><legend>Como quer receber?</legend>${l.map(o => `<label class="${o.off ? 'off' : ''}"><input type="radio" name="entrega" value="${o.k}" ${o.k === entrega ? 'checked' : ''} ${o.off ? 'disabled' : ''}><span><b>${o.k === 'expressa' ? ic('raio') : ''}${o.n}</b><small>${h(o.t)}</small></span><strong>${o.f ? real(o.f) : 'Grátis'}</strong></label>`).join('')}</fieldset>
-  <p class="soma"><span>Produtos</span><b>${real(t)}</b></p><p class="soma"><span>Frete</span><b>${real(s.f)}</b></p><p class="soma total"><span>Total no Pix</span><b>${real(t + s.f)}</b></p>`;
+  ${cp.c ? `<p class="soma cup"><span>Cupom ${h(cp.c.cod)} <button type="button" data-a="tiracupom">Tirar</button></span><b>${cp.texto}</b></p>` : `<label class="lcup" for="fcupom">Cupom de desconto<span><input id="fcupom" autocapitalize="characters" autocomplete="off"><button type="button" class="claro" data-a="poecupom">Aplicar</button></span></label><p class="erro" id="ecupom" role="alert"></p>`}
+  <p class="soma"><span>Produtos</span><b>${real(t)}</b></p><p class="soma"><span>Frete</span><b>${f ? real(f) : 'Grátis'}</b></p><p class="soma total"><span>Total no Pix</span><b>${real(cent(t - (cp.desc || 0) + f))}</b></p>`;
 }
 function verFechamento() {
   conferirSacola(); if (!bd.sacola.length) return verSacola();
@@ -131,24 +145,26 @@ const ajustarEndereco = () => { const e = $('#ender'); if (e) e.hidden = entrega
 function refazerEntrega() { $('#bent').innerHTML = blocoEntrega(); ajustarEndereco(); }
 
 function fazerPedido() {
-  const v = id => $('#' + id).value.trim(), erro = (t, id) => { $('#fped .erro').textContent = t; if (id) $('#' + id).focus(); };
+  const v = id => $('#' + id).value.trim(), erro = (t, id) => { $('#fped > .erro').textContent = t; if (id) $('#' + id).focus(); };
   if (v('fnome').length < 2) return erro('Escreva seu nome.', 'fnome');
   const tel = digitos(v('ftel')); if (tel.length < 10 || tel.length > 13) return erro('Confira o WhatsApp com DDD.', 'ftel');
   const op = opcoesEntrega().find(o => o.k === entrega);
   if (entrega !== 'retirada') { if (digitos(bd.cep).length !== 8) return erro('Confira o CEP.', 'fcepx'); if (!/\d/.test(v('fend'))) return erro('Escreva a rua e o número.', 'fend'); if (!v('fcid')) return erro('Escreva a cidade.', 'fcid'); }
   conferirSacola();
-  const falta = bd.sacola.find(i => naSacola(i.id) > produto(i.id).est);
-  if (falta) return erro(`${falta.nome}: só temos ${produto(falta.id).est} em estoque. Ajuste a sacola.`);
-  const num = Math.max(100, ...bd.pedidos.map(p => p.num)) + 1;
-  const p = { num, criado: Date.now(), status: 'novo', entrega, zona: op.z ? op.z.nome : '', prazo: op.z ? op.z.max : 0, frete: op.f, nome: v('fnome'), tel, cep: entrega === 'retirada' ? '' : bd.cep, end: entrega === 'retirada' ? '' : [v('fend'), v('fcomp'), v('fcid')].filter(Boolean).join(', '), obs: v('fobs'), itens: bd.sacola };
-  p.itens.forEach(i => { produto(i.id).est -= i.q; });
+  if (bd.config.pausada) return erro('A loja está em pausa agora. Tente mais tarde.');
+  const falta = bd.sacola.find(i => i.q > estoque(produto(i.id), i.op));
+  if (falta) return erro(`${falta.nome}${falta.op ? ' (' + falta.op + ')' : ''}: só temos ${estoque(produto(falta.id), falta.op)} em estoque. Ajuste a sacola.`);
+  const num = Math.max(0, ...bd.pedidos.map(p => p.num)) + 1, cp = bd.cupom ? cupom(bd.cupom, sacolaTotal(), op.f) : {};
+  if (cp.erro) { bd.cupom = ''; refazerEntrega(); return erro(cp.erro); }
+  const p = { num, criado: Date.now(), status: 'novo', entrega, zona: op.z ? op.z.nome : '', grupo: op.z ? op.z.grupo : '', prazo: op.z ? op.z.max : 0, canal: 'site', pag: 'pix', frete: cp.c ? cp.frete : op.f, freteCheio: op.f, desconto: cp.desc || 0, cupom: cp.c ? cp.c.cod : '', nome: v('fnome'), tel, cep: entrega === 'retirada' ? '' : bd.cep, end: entrega === 'retirada' ? '' : [v('fend'), v('fcomp'), v('fcid')].filter(Boolean).join(', '), obs: v('fobs'), itens: bd.sacola.map(i => ({ ...i, custo: produto(i.id).custo || 0 })) };
+  p.itens.forEach(i => movimentar(i.id, i.op, -i.q, 'Venda', 'Pedido ' + num)); if (cp.c) cp.c.usos++;
   bd.pedidos.unshift(p); bd.meus.unshift({ num, itens: structuredClone(p.itens) }); bd.meus.length = Math.min(bd.meus.length, 5);
-  bd.sacola = []; salvar(); ultimo = p; verLoja(); verPronto(p);
+  bd.sacola = []; bd.cupom = ''; salvar(); ultimo = p; verLoja(); verPronto(p);
 }
-const totalPedido = p => somaItens(p.itens) + p.frete;
+const totalPedido = p => cent(somaItens(p.itens) - (p.desconto || 0) + p.frete);
 const nomeEntrega = p => ({ expressa: 'Expressa', correio: 'Correios', retirada: 'Retirada' }[p.entrega]);
 function textoPedido(p) {
-  return `Oi! Fiz o pedido *${p.num}* na Tatiane by Lash.\n\n${p.itens.map(i => `${i.q}x ${i.nome}${i.op ? ' (' + i.op + ')' : ''}: ${real(i.preco * i.q)}`).join('\n')}\n\nEntrega: ${nomeEntrega(p)}, ${real(p.frete)}\n*Total: ${real(totalPedido(p))}*\n\n${p.nome}${p.end ? '\n' + p.end + '\nCEP ' + p.cep : ''}${p.obs ? '\nObs.: ' + p.obs : ''}\n\nVou mandar o comprovante do Pix aqui.`;
+  return `Oi! Fiz o pedido *${p.num}* na Tatiane by Lash.\n\n${p.itens.map(i => `${i.q}x ${i.nome}${i.op ? ' (' + i.op + ')' : ''}: ${real(i.preco * i.q)}`).join('\n')}${p.desconto ? '\nDesconto: -' + real(p.desconto) : ''}\n\nEntrega: ${nomeEntrega(p)}, ${real(p.frete)}\n*Total: ${real(totalPedido(p))}*\n\n${p.nome}${p.end ? '\n' + p.end + '\nCEP ' + p.cep : ''}${p.obs ? '\nObs.: ' + p.obs : ''}\n\nVou mandar o comprovante do Pix aqui.`;
 }
 function verPronto(p) {
   const c = bd.config;
@@ -167,6 +183,8 @@ const ACOES = {
   curva: k => { curva = k; filtro = 'tudo'; ACOES.filtro('tudo', null, k); if (k) $('#produtos').scrollIntoView(); },
   ircep: () => { scrollTo(0, 0); $('#cep').focus(); },
   rolar: (d, b) => { const f = b.closest('.trilho').querySelector('.fila'); f.scrollBy({ left: d * f.clientWidth * .8, behavior: 'smooth' }); },
+  poecupom: () => { const c = $('#fcupom').value, t = sacolaTotal(), r = cupom(c, t, 0); if (r.erro) { $('#ecupom').textContent = r.erro; return; } bd.cupom = r.c.cod; salvar(); refazerEntrega(); },
+  tiracupom: () => { bd.cupom = ''; salvar(); refazerEntrega(); },
   menos: n => { const i = bd.sacola[n]; if (--i.q < 1) bd.sacola.splice(n, 1); salvar(); contar(); verSacola(); },
   maisum: n => { const i = bd.sacola[n]; if (adicionar(i.id, i.op)) verSacola(); },
   repetir: () => { let falta = 0; bd.meus[0].itens.forEach(i => { if (!adicionar(i.id, i.op, i.q)) falta++; }); verSacola(); if (falta) avisar('Alguns itens não têm estoque agora.'); },
@@ -175,6 +193,7 @@ const ACOES = {
 function copiar(t, ok) { Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => avisar(ok), () => avisar('Segure o texto para copiar.')); }
 
 function rota() {
+  document.body.classList.toggle('adm', location.hash === '#painel');
   if (location.hash === '#painel') { verPainel(); scrollTo(0, 0); return; }
   if (!$('.abre')) verLoja();
   const alvo = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (alvo) alvo.scrollIntoView();
@@ -190,10 +209,12 @@ function iniciar() {
     const t = e.target;
     if (t.id === 'cep' || t.id === 'fcepx') { t.value = mascaraCep(t.value); bd.cep = t.value; salvar(); if (t.id === 'cep') { $('#rcep').innerHTML = respostaCep(); $('#tcep').innerHTML = textoCep(); } else { entrega = ''; refazerEntrega(); } }
     else if (t.id === 'busca') { busca = t.value; filtro = 'tudo'; curva = ''; document.querySelectorAll('.filtros button').forEach(b => b.setAttribute('aria-pressed', b.dataset.id === 'tudo')); $('#grade').innerHTML = listaProdutos(); if (busca) $('#produtos').scrollIntoView({ behavior: 'instant' }); }
+    else if (t.form && t.form.id === 'fprod') { marcarEsgotados(); t.form.querySelector('.erro').textContent = ''; }
     else if (t.name === 'entrega') { entrega = t.value; refazerEntrega(); $('#bent input:checked').focus(); }
-    else if (t.form && t.form.id === 'fped') { bd.cliente[t.id] = t.value; $('#fped .erro').textContent = ''; salvar(); }
+    else if (t.form && t.form.id === 'fped' && t.id !== 'fcupom') { bd.cliente[t.id] = t.value; $('#fped > .erro').textContent = ''; salvar(); }
+    else painelDigitou(t);
   });
-  document.addEventListener('change', e => { const t = e.target; if (t.id === 'pfoto') lerFoto(t, f => { novaFoto = f; $('#pver').innerHTML = `<img src="${f}" alt="">`; });
+  document.addEventListener('change', e => { painelMudou(e.target); const t = e.target; if (t.id === 'pfoto') lerFoto(t, f => { novaFoto = f; $('#pver').innerHTML = `<img src="${f}" alt="">`; });
     if (t.dataset.foto) lerFoto(t, f => { produto(t.dataset.foto).foto = f; avisar('Foto trocada.'); salvar(); verPainel(); }); });
   document.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target;
