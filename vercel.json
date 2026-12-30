@@ -1,17 +1,14 @@
 {
+ "redirects": [
+  { "source": "/", "has": [{ "type": "host", "value": "painel-tatiane-by-lash.vercel.app" }], "destination": "/painel.html", "permanent": false },
+  { "source": "/index.html", "has": [{ "type": "host", "value": "painel-tatiane-by-lash.vercel.app" }], "destination": "/painel.html", "permanent": false },
+  { "source": "/painel.html", "has": [{ "type": "host", "value": "tatiane-by-lash-loja.vercel.app" }], "destination": "https://painel-tatiane-by-lash.vercel.app/painel.html", "permanent": false }
+ ],
  "headers": [
-  {
-   "source": "/(.*)",
-   "headers": [
-    {
-     "key": "X-Robots-Tag",
-     "value": "noindex"
-    },
-    {
-     "key": "X-Content-Type-Options",
-     "value": "nosniff"
-    }
-   ]
-  }
+  { "source": "/(.*)", "headers": [
+   { "key": "X-Robots-Tag", "value": "noindex" },
+   { "key": "X-Content-Type-Options", "value": "nosniff" }
+  ] },
+  { "source": "/painel.html", "headers": [{ "key": "X-Frame-Options", "value": "DENY" }] }
  ]
 }

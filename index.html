@@ -28,6 +28,6 @@
 <script src="desenhos.js"></script>
 <script src="loja.js"></script>
 <script src="painel.js"></script>
-<script>iniciar()</script>
+<script>if (location.hash === '#painel' && LIGADA) location.replace(BANCO.painel || 'painel.html'); else iniciar()</script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel da loja</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="painel.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="img/app-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Painel Lash">
+<link rel="icon" href="img/icone.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="folha" aria-label="Detalhes"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="banco.js"></script>
+<script src="dados.js"></script>
+<script src="gestao.js"></script>
+<script>if (!BANCO.url) document.write('<script src="exemplo.js"><\/script>')</script>
+<script src="desenhos.js"></script>
+<script src="loja.js"></script>
+<script src="painel.js"></script>
+<script src="avisos.js"></script>
+<script>if (location.hash !== '#painel') history.replaceState(null, '', location.pathname + location.search + '#painel'); iniciar()</script>
+</body>
+</html>

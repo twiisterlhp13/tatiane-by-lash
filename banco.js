@@ -49,7 +49,7 @@ async function abrirSessao() {
   if (sessao) { const { data: d } = await sb.from('config').select('id'); dona = !!(d && d.length); if (dona) porLocal('tatiane_by_lash_dona', 1); }
 }
 function entrar(erro = '') {
-  $('#app').innerHTML = `<header class="topo adm"><a class="nome" href="#inicio" aria-label="Ver a loja">${marca()}</a><a class="ver" href="#inicio">Ver a loja</a></header>
+  $('#app').innerHTML = `<header class="topo adm"><span class="nome">${marca()}</span></header>
   <main class="entrar"><h1>Painel da loja</h1><section class="cx"><form id="fentrar"><label for="eemail">E-mail<input id="eemail" type="email" autocomplete="username" required></label><label for="esenha">Senha<input id="esenha" type="password" autocomplete="current-password" required></label><p class="erro" role="alert">${h(erro)}</p><button class="forte">Entrar</button></form></section></main>`;
 }
 document.addEventListener('submit', async e => {
@@ -88,7 +88,7 @@ function redesenhar() {
   const f = document.activeElement; if (location.hash !== '#painel' || $('#folha').open || (f && f.matches('.painel input, .painel textarea, .painel select')) || document.querySelector('[data-certeza]')) return;
   if (['inicio', 'pedidos', 'clientes', 'dinheiro', 'relatorios', 'compras'].includes(aba)) verPainel(true);
 }
-addEventListener('focus', () => { document.title = 'Tatiane by Lash'; });
+const tituloPagina = document.title; addEventListener('focus', () => { document.title = tituloPagina; });
 /** Duas notas curtas, criadas na hora. O navegador só deixa tocar depois de um toque da pessoa. */
 function tocar() {
   if (!somLigado || !audio) return;
@@ -156,5 +156,5 @@ Object.assign(window, { ACOES_BANCO: {
   trazer: () => pedirImportar(copiaAntiga()),
   importar: async (_, b) => { b.disabled = true; b.textContent = 'Trazendo dados'; try { const s = structuredClone(aImportar); s.produtos.forEach(p => { p.custo ??= 0; }); await subirFotos(s.produtos); const r = await chamarDona('importar', { p: { ...s, produtos: paraBanco(s.produtos) } }); await recarregar(); fecharFolha(); verPainel(); avisar(`${r.produtos} produtos e ${r.pedidos} pedidos no banco.`); } catch (e) { b.disabled = false; b.textContent = 'Tentar de novo'; avisar(e.message); } },
   som: () => { somLigado = !somLigado; if (somLigado) { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); tocar(); } verPainel(true); avisar(somLigado ? 'Som ligado. Deixe esta página aberta para ouvir os pedidos.' : 'Som desligado.'); },
-  sair: async () => { await fila; await sb.auth.signOut(); try { localStorage.removeItem('tatiane_by_lash_dona'); } catch (e) { /* sem memória */ } location.hash = '#inicio'; location.reload(); }
+  sair: async () => { await fila; if (window.removerAparelho) await removerAparelho().catch(() => 0); await sb.auth.signOut(); try { localStorage.removeItem('tatiane_by_lash_dona'); } catch (e) { /* sem memória */ } location.reload(); }
 } });

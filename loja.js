@@ -74,7 +74,7 @@ function verLoja() {
   </main>
   <footer><img class="logo" src="img/logo.webp" alt="Logo da Tatiane by Lash" width="900" height="686" loading="lazy"><div class="cols"><p>Insumos para lash designers. Para quem vive disso e para quem está começando.</p>
     <ul>${DEPTOS.slice(1, 6).map(([k, n]) => `<li><button data-a="depto" data-id="${k}">${n}</button></li>`).join('')}</ul>
-    <ul>${c.whatsapp ? `<li><a href="${h(linkZap(c.whatsapp, 'Oi! Vim pela loja.'))}" target="_blank" rel="noopener">WhatsApp</a></li>` : ''}${c.instagram ? `<li>${h(c.instagram)}</li>` : ''}<li><a href="#entrega">Prazos de entrega</a></li><li><a href="#painel">Painel da loja (teste)</a></li></ul></div>
+    <ul>${c.whatsapp ? `<li><a href="${h(linkZap(c.whatsapp, 'Oi! Vim pela loja.'))}" target="_blank" rel="noopener">WhatsApp</a></li>` : ''}${c.instagram ? `<li>${h(c.instagram)}</li>` : ''}<li><a href="#entrega">Prazos de entrega</a></li></ul></div>
     <small>${['Tatiane by Lash', c.endereco, c.cnpj && 'CNPJ ' + c.cnpj, 'Pagamento por Pix'].filter(Boolean).map(h).join(' · ')}</small></footer>`;
 }
 

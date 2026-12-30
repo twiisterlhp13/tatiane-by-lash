@@ -18,10 +18,11 @@ const temExemplo = () => bd.pedidos.some(p => p.exemplo) || bd.despesas.some(d =
 function verPainel(manter) {
   if (LIGADA && !logada()) return entrar();
   if (!mes) mes = mesDe(Date.now());
+  if (LIGADA && window.painelPronto) painelPronto();
   const y = scrollY, foco = document.activeElement && document.activeElement.id, pos = foco && document.activeElement.selectionStart;
   const nota = temExemplo() && ['inicio', 'pedidos', 'clientes', 'dinheiro', 'relatorios'].includes(aba);
   const item = ([k, n, i]) => `<button data-a="aba" data-id="${k}" ${aba === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${k === 'pedidos' && abertos().length ? `<b>${abertos().length}</b>` : ''}</button>`;
-  $('#app').innerHTML = `<header class="topo adm"><a class="nome" href="#inicio" aria-label="Ver a loja">${marca()}</a>${LIGADA ? `<button class="ver" data-a="som" aria-pressed="${somLigado}">${somLigado ? 'Som ligado' : 'Ligar som'}</button>` : ''}<a class="ver" href="#inicio">Ver a loja</a></header>
+  $('#app').innerHTML = `<header class="topo adm">${LIGADA ? `<span class="nome">${marca()}</span>` : `<a class="nome" href="#inicio" aria-label="Ver a loja">${marca()}</a>`}${LIGADA ? `<button class="ver" data-a="som" aria-pressed="${somLigado}">${somLigado ? 'Som ligado' : 'Ligar som'}</button>` : ''}${LIGADA ? `<a class="ver" href="${h(bd.config.site)}" target="_blank" rel="noopener">Ver a loja</a>` : '<a class="ver" href="#inicio">Ver a loja</a>'}</header>
   <div class="corpo"><nav class="lateral" aria-label="Painel"><button class="forte" data-a="venda">${ic('mais')}Nova venda</button>${['Dia a dia', 'Dinheiro', 'Loja', 'Ajustes'].map(g => `<p>${g}</p>${MENU.filter(m => m[3] === g).map(item).join('')}`).join('')}</nav>
   <main class="painel">${nota ? `<div class="aviso-ex"><span>Vendas, clientes e contas de exemplo, para você ver o painel funcionando.</span><button data-a="limpar">Começar do zero</button></div>` : ''}${TELAS[aba]()}</main></div>
   <nav class="rodape" aria-label="Atalhos">${[MENU[0], MENU[1]].map(item).join('')}<button class="mais" data-a="venda" aria-label="Nova venda">${ic('mais')}</button>${item(MENU[3])}<button data-a="aba" data-id="mais" ${!['inicio', 'pedidos', 'dinheiro'].includes(aba) ? 'aria-current="page"' : ''}>${ic('grade')}<span>Mais</span></button></nav>`;
@@ -59,7 +60,7 @@ function tInicio() {
   if (cl.length) av.push(['gente', `${cl.length} ${cl.length === 1 ? 'cliente na hora de repor' : 'clientes na hora de repor'}`, cl.slice(0, 3).map(c => c.nome.split(' ')[0]).join(', '), 'clirepor', '']);
   const dias = [...Array(14)].map((_, i) => { const d = diaDe(Date.now() - (13 - i) * DIA); return { n: dataBr(d), r: d.slice(8), v: resumo(d, d).total }; });
   const fim = new Date(+hj.slice(0, 4), +hj.slice(5, 7), 0).getDate(), falta = Math.max(0, meta - m.total), rest = fim - +hj.slice(8) + 1;
-  return cabeca(bd.config.pausada ? 'Loja em pausa' : 'Hoje', `<button class="claro peq" data-a="pausar">${bd.config.pausada ? 'Reabrir a loja' : 'Pausar a loja'}</button>`) + `
+  return cabeca(bd.config.pausada ? 'Loja em pausa' : 'Hoje', `<button class="claro peq" data-a="pausar">${bd.config.pausada ? 'Reabrir a loja' : 'Pausar a loja'}</button>`) + (window.cartaoAvisos ? cartaoAvisos() : '') + `
   <div class="nums">${num('Vendido hoje', real(r.total), o.total ? `Ontem: ${real(o.total)}` : `${r.n} ${r.n === 1 ? 'pedido' : 'pedidos'}`, 'g')}${num('Lucro das vendas', real(r.bruto), 'Antes das despesas fixas')}${num('Em aberto', a.length, `Expressas: ${a.filter(p => p.entrega === 'expressa').length}`)}</div>
   <section class="cx"><h2>O que fazer agora</h2>${av.length ? `<ul class="tarefas">${av.map(x => `<li><button data-a="${x[3]}" data-id="${h(x[4])}" class="${x[5] ? 'urg' : ''}">${ic(x[0])}<span><b>${h(x[1])}</b><small>${h(x[2])}</small></span>${ic('vai')}</button></li>`).join('')}</ul>` : vazio('Tudo em dia. Bom momento para postar um produto.')}</section>
   <div class="duo"><section class="cx"><div class="tit2"><h2>Meta do mês</h2><button data-a="meta">Mudar</button></div><p class="gde">${real(m.total)}</p><div class="prog" role="img" aria-label="${meta ? Math.round(m.total / meta * 100) : 0}% da meta"><i style="width:${meta ? Math.min(100, m.total / meta * 100) : 0}%"></i></div><p>${!meta ? 'Defina uma meta para acompanhar.' : falta ? `Faltam ${real(falta)} para ${real(meta)}. Dá ${real(cent(falta / rest))} por dia até o fim do mês.` : `Meta de ${real(meta)} batida!`}</p></section>
@@ -68,7 +69,7 @@ function tInicio() {
 
 /* ================= pedidos ================= */
 const PROX = { novo: ['pago', 'Pagamento confirmado'], pago: ['separado', 'Já separei'], separado: ['caminho', 'Entregador saiu'], caminho: ['entregue', 'Foi entregue'] };
-const linkPedido = p => location.origin + location.pathname + '#pedido/' + p.codigo;
+const linkPedido = p => bd.config.site.replace(/\/$/, '') + '/#pedido/' + p.codigo;
 const etapa = p => p.motivo === 'vencido' ? 'Pagamento venceu' : p.entrega === 'retirada' && p.status === 'separado' ? 'Pronto para retirar' : ETAPAS.find(e => e[0] === p.status)[1];
 const proximo = p => p.entrega === 'retirada' && p.status === 'separado' ? ['entregue', 'Cliente retirou'] : PROX[p.status];
 const prazoMin = p => p.entrega === 'expressa' && p.pagoEm && ['pago', 'separado', 'caminho'].includes(p.status) ? Math.round((chegaEm(p) - Date.now()) / 6e4) : 999;
@@ -293,7 +294,7 @@ function tMensagens() {
 }
 function tLoja() {
   const c = bd.config, f = (id, r, k, at = '') => `<label for="${id}">${r}<input id="${id}" data-k="${k}" value="${h(c[k])}" ${at}></label>`;
-  return cabeca('Dados da loja') + `<form id="floja"><section class="cx"><h2>Contato e pagamento</h2>${f('lzap', 'WhatsApp que recebe os pedidos', 'whatsapp', 'inputmode="tel" placeholder="(11) 90000-0000"')}${f('lpix', 'Chave Pix', 'pixChave', 'placeholder="Celular com +55, e-mail, CPF ou CNPJ só com números"')}${f('lpixn', 'Nome do titular do Pix', 'pixNome')}${f('lins', 'Instagram', 'instagram', 'placeholder="@tatianebylash"')}${f('lend', 'Endereço que aparece no site', 'endereco')}${f('lcnpj', 'CNPJ', 'cnpj')}${campo('lval', 'Minutos para pagar o Pix antes de o pedido vencer', c.validadePix, 'type="number" min="10" max="1440"')}</section>
+  return cabeca('Dados da loja') + (window.cartaoAvisos ? cartaoAvisos(true) : '') + `<form id="floja"><section class="cx"><h2>Contato e pagamento</h2>${f('lzap', 'WhatsApp que recebe os pedidos', 'whatsapp', 'inputmode="tel" placeholder="(11) 90000-0000"')}${f('lpix', 'Chave Pix', 'pixChave', 'placeholder="Celular com +55, e-mail, CPF ou CNPJ só com números"')}${f('lpixn', 'Nome do titular do Pix', 'pixNome')}${f('lins', 'Instagram', 'instagram', 'placeholder="@tatianebylash"')}${f('lend', 'Endereço que aparece no site', 'endereco')}${f('lcnpj', 'CNPJ', 'cnpj')}${campo('lval', 'Minutos para pagar o Pix antes de o pedido vencer', c.validadePix, 'type="number" min="10" max="1440"')}</section>
   <section class="cx"><h2>Na loja</h2>${f('laviso', 'Aviso no topo do site', 'aviso', 'maxlength="70" placeholder="Ex.: Hoje frete grátis para Itaquera"')}${marcaCx('lpausa', 'Loja em pausa (ninguém consegue pedir)', c.pausada)}</section>
   <section class="cx"><h2>Taxas do pagamento (%)</h2><p>Veja no contrato da maquininha ou do banco. Entram na conta do lucro.</p><div class="dupla">${Object.entries(PAGAMENTOS).map(([k, n]) => campo('lt-' + k, n, din(c.taxas[k]), 'inputmode="decimal"')).join('')}</div>${campo('lciclo', 'Chamar para repor depois de quantos dias', c.cicloPadrao, 'type="number" min="5" max="180"')}</section>
   <p class="erro" role="alert"></p><button class="forte">Salvar dados</button></form>
