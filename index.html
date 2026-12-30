@@ -20,8 +20,11 @@
 <div id="app"></div>
 <dialog id="folha" aria-label="Detalhes"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="banco.js"></script>
 <script src="dados.js"></script>
 <script src="gestao.js"></script>
+<script>if (!BANCO.url) document.write('<script src="exemplo.js"><\/script>')</script>
 <script src="desenhos.js"></script>
 <script src="loja.js"></script>
 <script src="painel.js"></script>

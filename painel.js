@@ -16,11 +16,12 @@ const abertos = () => bd.pedidos.filter(p => !['entregue', 'cancelado'].includes
 const temExemplo = () => bd.pedidos.some(p => p.exemplo) || bd.despesas.some(d => d.exemplo);
 
 function verPainel(manter) {
+  if (LIGADA && !logada()) return entrar();
   if (!mes) mes = mesDe(Date.now());
   const y = scrollY, foco = document.activeElement && document.activeElement.id, pos = foco && document.activeElement.selectionStart;
   const nota = temExemplo() && ['inicio', 'pedidos', 'clientes', 'dinheiro', 'relatorios'].includes(aba);
   const item = ([k, n, i]) => `<button data-a="aba" data-id="${k}" ${aba === k ? 'aria-current="page"' : ''}>${ic(i)}<span>${n}</span>${k === 'pedidos' && abertos().length ? `<b>${abertos().length}</b>` : ''}</button>`;
-  $('#app').innerHTML = `<header class="topo adm"><a class="nome" href="#inicio" aria-label="Ver a loja">${marca()}</a><a class="ver" href="#inicio">Ver a loja</a></header>
+  $('#app').innerHTML = `<header class="topo adm"><a class="nome" href="#inicio" aria-label="Ver a loja">${marca()}</a>${LIGADA ? `<button class="ver" data-a="som" aria-pressed="${somLigado}">${somLigado ? 'Som ligado' : 'Ligar som'}</button>` : ''}<a class="ver" href="#inicio">Ver a loja</a></header>
   <div class="corpo"><nav class="lateral" aria-label="Painel"><button class="forte" data-a="venda">${ic('mais')}Nova venda</button>${['Dia a dia', 'Dinheiro', 'Loja', 'Ajustes'].map(g => `<p>${g}</p>${MENU.filter(m => m[3] === g).map(item).join('')}`).join('')}</nav>
   <main class="painel">${nota ? `<div class="aviso-ex"><span>Vendas, clientes e contas de exemplo, para você ver o painel funcionando.</span><button data-a="limpar">Começar do zero</button></div>` : ''}${TELAS[aba]()}</main></div>
   <nav class="rodape" aria-label="Atalhos">${[MENU[0], MENU[1]].map(item).join('')}<button class="mais" data-a="venda" aria-label="Nova venda">${ic('mais')}</button>${item(MENU[3])}<button data-a="aba" data-id="mais" ${!['inicio', 'pedidos', 'dinheiro'].includes(aba) ? 'aria-current="page"' : ''}>${ic('grade')}<span>Mais</span></button></nav>`;
@@ -59,7 +60,7 @@ function tInicio() {
   const dias = [...Array(14)].map((_, i) => { const d = diaDe(Date.now() - (13 - i) * DIA); return { n: dataBr(d), r: d.slice(8), v: resumo(d, d).total }; });
   const fim = new Date(+hj.slice(0, 4), +hj.slice(5, 7), 0).getDate(), falta = Math.max(0, meta - m.total), rest = fim - +hj.slice(8) + 1;
   return cabeca(bd.config.pausada ? 'Loja em pausa' : 'Hoje', `<button class="claro peq" data-a="pausar">${bd.config.pausada ? 'Reabrir a loja' : 'Pausar a loja'}</button>`) + `
-  <div class="nums">${num('Vendido hoje', real(r.total), o.total ? `Ontem: ${real(o.total)}` : `${r.n} ${r.n === 1 ? 'pedido' : 'pedidos'}`, 'g')}${num('Lucro das vendas', real(r.bruto), 'Antes das despesas fixas')}${num('Em aberto', a.length, `${a.filter(p => p.entrega === 'expressa').length} expressas`)}</div>
+  <div class="nums">${num('Vendido hoje', real(r.total), o.total ? `Ontem: ${real(o.total)}` : `${r.n} ${r.n === 1 ? 'pedido' : 'pedidos'}`, 'g')}${num('Lucro das vendas', real(r.bruto), 'Antes das despesas fixas')}${num('Em aberto', a.length, `Expressas: ${a.filter(p => p.entrega === 'expressa').length}`)}</div>
   <section class="cx"><h2>O que fazer agora</h2>${av.length ? `<ul class="tarefas">${av.map(x => `<li><button data-a="${x[3]}" data-id="${h(x[4])}" class="${x[5] ? 'urg' : ''}">${ic(x[0])}<span><b>${h(x[1])}</b><small>${h(x[2])}</small></span>${ic('vai')}</button></li>`).join('')}</ul>` : vazio('Tudo em dia. Bom momento para postar um produto.')}</section>
   <div class="duo"><section class="cx"><div class="tit2"><h2>Meta do mês</h2><button data-a="meta">Mudar</button></div><p class="gde">${real(m.total)}</p><div class="prog" role="img" aria-label="${meta ? Math.round(m.total / meta * 100) : 0}% da meta"><i style="width:${meta ? Math.min(100, m.total / meta * 100) : 0}%"></i></div><p>${!meta ? 'Defina uma meta para acompanhar.' : falta ? `Faltam ${real(falta)} para ${real(meta)}. Dá ${real(cent(falta / rest))} por dia até o fim do mês.` : `Meta de ${real(meta)} batida!`}</p></section>
   <section class="cx">${barras(dias, real, 'Vendas dos últimos 14 dias')}</section></div>`;
@@ -67,10 +68,11 @@ function tInicio() {
 
 /* ================= pedidos ================= */
 const PROX = { novo: ['pago', 'Pagamento confirmado'], pago: ['separado', 'Já separei'], separado: ['caminho', 'Entregador saiu'], caminho: ['entregue', 'Foi entregue'] };
-const etapa = p => p.entrega === 'retirada' && p.status === 'separado' ? 'Pronto para retirar' : ETAPAS.find(e => e[0] === p.status)[1];
+const linkPedido = p => location.origin + location.pathname + '#pedido/' + p.codigo;
+const etapa = p => p.motivo === 'vencido' ? 'Pagamento venceu' : p.entrega === 'retirada' && p.status === 'separado' ? 'Pronto para retirar' : ETAPAS.find(e => e[0] === p.status)[1];
 const proximo = p => p.entrega === 'retirada' && p.status === 'separado' ? ['entregue', 'Cliente retirou'] : PROX[p.status];
-const prazoMin = p => p.entrega === 'expressa' && p.pagoEm && ['pago', 'separado', 'caminho'].includes(p.status) ? Math.round((p.pagoEm + p.prazo * 6e4 - Date.now()) / 6e4) : 999;
-const prazoTxt = p => { const r = prazoMin(p); return r === 999 ? '' : r >= 0 ? `restam ${r} min` : `atrasado ${-r} min`; };
+const prazoMin = p => p.entrega === 'expressa' && p.pagoEm && ['pago', 'separado', 'caminho'].includes(p.status) ? Math.round((chegaEm(p) - Date.now()) / 6e4) : 999;
+const prazoTxt = p => { const r = prazoMin(p); return r === 999 ? '' : r > 180 ? 'entregar até ' + quando(chegaEm(p)).replace(',', '') : r >= 0 ? `restam ${r} min` : `atrasado ${-r} min`; };
 const relo = p => prazoTxt(p) ? `<span class="relo ${prazoMin(p) < 15 ? 'aperta' : ''}">${ic('raio')}${prazoTxt(p)[0].toUpperCase() + prazoTxt(p).slice(1)}</span>` : '';
 const pedido = n => bd.pedidos.find(p => p.num === +n);
 const quando = t => { const d = diaDe(t), hh = new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return (d === diaDe(Date.now()) ? 'Hoje' : d === diaDe(Date.now() - DIA) ? 'Ontem' : dataBr(d)) + ', ' + hh; };
@@ -110,6 +112,8 @@ function verPedido(n) {
   <label for="xnota">Anotação só sua<textarea id="xnota" rows="2">${h(p.nota || '')}</textarea></label><p class="erro" role="alert"></p><button class="claro">Salvar alterações</button></form>
   <h3>Resultado deste pedido</h3><ul class="linhas"><li><span>Cliente pagou</span><b>${real(totalPedido(p))}</b></li><li><span>Custo dos produtos</span><b>-${real(custoItens(p))}</b></li>${p.entrega !== 'retirada' ? `<li><span>Entrega${est ? ' (estimada)' : ''}</span><b>-${real(custoFrete(p))}</b></li>` : ''}${taxaPag(p) ? `<li><span>Taxa do pagamento</span><b>-${real(taxaPag(p))}</b></li>` : ''}<li class="tt"><span>Sobra para você</span><b>${real(lucroPedido(p))}</b></li></ul>
   <div class="dupla"><button class="claro" data-a="imprimir" data-id="${p.num}">${ic('impre')}Imprimir etiqueta</button><button class="claro" data-a="recibo" data-id="${p.num}">${ic('copia')}Copiar recibo</button></div>
+  ${p.codigo ? `<button class="claro" data-a="linkped" data-id="${p.num}">Copiar link de acompanhamento</button>` : ''}
+  ${LIGADA && p.status === 'cancelado' ? `<button class="claro" data-a="reativar" data-id="${p.num}">O pagamento caiu: reativar pedido</button>` : ''}
   ${p.status !== 'cancelado' ? `<button class="fino" data-a="cancelar" data-id="${p.num}">${p.status === 'entregue' ? 'Registrar devolução' : 'Cancelar pedido'}</button>` : ''}`);
 }
 
@@ -189,7 +193,7 @@ function tRelatorios() {
   const grupo = f => Object.values(r.pedidos.reduce((m, p) => { const k = f(p); if (k == null) return m; m[k] = m[k] || { n: k, v: 0, q: 0 }; m[k].v = cent(m[k].v + totalPedido(p)); m[k].q++; return m; }, {})).map(x => ({ ...x, x: x.q + (x.q === 1 ? ' pedido' : ' pedidos') })).sort((x, y) => y.v - x.v);
   const sem = SEMANA.map((s, i) => ({ n: s, r: s.slice(0, 3), v: cent(r.pedidos.filter(p => new Date(p.pagoEm).getDay() === i).reduce((t, p) => t + totalPedido(p), 0)) })), hs = [...Array(16)].map((_, i) => i + 7).map(k => ({ n: k + 'h', r: k % 3 === 1 ? k : '', v: r.pedidos.filter(p => new Date(p.pagoEm).getHours() === k).length }));
   const vend30 = vendidos(diaDe(Date.now() - 44 * DIA), hj), par = bd.produtos.filter(p => p.est > 0 && !vend30[p.id]).sort((x, y) => y.est * y.custo - x.est * x.custo), catN = Object.fromEntries(CATEGORIAS);
-  const ent = r.pedidos.filter(p => p.entrega === 'expressa' && p.entregueEm), ok = ent.filter(p => p.entregueEm <= p.pagoEm + p.prazo * 6e4).length;
+  const ent = r.pedidos.filter(p => p.entrega === 'expressa' && p.entregueEm), ok = ent.filter(p => p.entregueEm <= chegaEm(p)).length;
   return cabeca('Relatórios', `<button class="claro peq" data-a="csvvendas">Baixar planilha</button>`) + chips('periodo', [['7', '7 dias'], ['mes', 'Este mês'], ['30', '30 dias'], ['90', '90 dias']], periodo) + `
   <div class="nums">${num('Vendas', real(r.total), pct(r.total, a.total) ? `${pct(r.total, a.total)} que o período anterior` : `${r.n} pedidos`)}${num('Gasto por pedido', real(r.ticket), `${r.n} pedidos`)}${num('Entregas no prazo', ent.length ? Math.round(ok / ent.length * 100) + '%' : 'Sem dados', ent.length ? `${ok} de ${ent.length} expressas` : '')}</div>
   <div class="duo"><section class="cx"><h2>Produtos que mais vendem</h2>${ranking(v.sort((x, y) => y.v - x.v).slice(0, 8).map(x => ({ n: x.nome, v: x.v, x: `${x.q} un., lucro ${real(cent(x.l))}` })))}</section>
@@ -289,11 +293,11 @@ function tMensagens() {
 }
 function tLoja() {
   const c = bd.config, f = (id, r, k, at = '') => `<label for="${id}">${r}<input id="${id}" data-k="${k}" value="${h(c[k])}" ${at}></label>`;
-  return cabeca('Dados da loja') + `<form id="floja"><section class="cx"><h2>Contato e pagamento</h2>${f('lzap', 'WhatsApp que recebe os pedidos', 'whatsapp', 'inputmode="tel" placeholder="(11) 90000-0000"')}${f('lpix', 'Chave Pix', 'pixChave', 'placeholder="Celular com +55, e-mail, CPF ou CNPJ só com números"')}${f('lpixn', 'Nome do titular do Pix', 'pixNome')}${f('lins', 'Instagram', 'instagram', 'placeholder="@tatianebylash"')}${f('lend', 'Endereço que aparece no site', 'endereco')}${f('lcnpj', 'CNPJ', 'cnpj')}</section>
+  return cabeca('Dados da loja') + `<form id="floja"><section class="cx"><h2>Contato e pagamento</h2>${f('lzap', 'WhatsApp que recebe os pedidos', 'whatsapp', 'inputmode="tel" placeholder="(11) 90000-0000"')}${f('lpix', 'Chave Pix', 'pixChave', 'placeholder="Celular com +55, e-mail, CPF ou CNPJ só com números"')}${f('lpixn', 'Nome do titular do Pix', 'pixNome')}${f('lins', 'Instagram', 'instagram', 'placeholder="@tatianebylash"')}${f('lend', 'Endereço que aparece no site', 'endereco')}${f('lcnpj', 'CNPJ', 'cnpj')}${campo('lval', 'Minutos para pagar o Pix antes de o pedido vencer', c.validadePix, 'type="number" min="10" max="1440"')}</section>
   <section class="cx"><h2>Na loja</h2>${f('laviso', 'Aviso no topo do site', 'aviso', 'maxlength="70" placeholder="Ex.: Hoje frete grátis para Itaquera"')}${marcaCx('lpausa', 'Loja em pausa (ninguém consegue pedir)', c.pausada)}</section>
   <section class="cx"><h2>Taxas do pagamento (%)</h2><p>Veja no contrato da maquininha ou do banco. Entram na conta do lucro.</p><div class="dupla">${Object.entries(PAGAMENTOS).map(([k, n]) => campo('lt-' + k, n, din(c.taxas[k]), 'inputmode="decimal"')).join('')}</div>${campo('lciclo', 'Chamar para repor depois de quantos dias', c.cicloPadrao, 'type="number" min="5" max="180"')}</section>
   <p class="erro" role="alert"></p><button class="forte">Salvar dados</button></form>
-  <section class="cx"><h2>Cópia de segurança</h2><p>Por enquanto, tudo fica guardado só neste aparelho. Baixe uma cópia de vez em quando.</p><div class="dupla"><button class="claro" data-a="backup">${ic('baixa')}Baixar cópia</button><label class="claro arq" for="bkp">Restaurar cópia<input type="file" id="bkp" accept=".json,application/json"></label></div>${temExemplo() ? '<button class="fino" data-a="limpar">Apagar exemplos e começar do zero</button>' : ''}<button class="fino" data-a="zerar">Apagar tudo e voltar ao exemplo</button></section>`;
+  <section class="cx"><h2>Cópia de segurança</h2><p>${LIGADA ? 'Os dados ficam no banco da loja. A cópia é uma garantia a mais, e também traz o que estava no painel antigo.' : 'Por enquanto, tudo fica guardado só neste aparelho. Baixe uma cópia de vez em quando.'}</p>${LIGADA && copiaAntiga() ? '<button class="claro" data-a="trazer">Trazer os dados do painel antigo deste aparelho</button>' : ''}<div class="dupla"><button class="claro" data-a="backup">${ic('baixa')}Baixar cópia</button><label class="claro arq" for="bkp">Restaurar cópia<input type="file" id="bkp" accept=".json,application/json"></label></div>${temExemplo() ? '<button class="fino" data-a="limpar">Apagar exemplos e começar do zero</button>' : ''}${LIGADA ? '<button class="fino" data-a="sair">Sair do painel</button>' : '<button class="fino" data-a="zerar">Apagar tudo e voltar ao exemplo</button>'}</section>`;
 }
 function tMais() { return cabeca('Mais') + ['Dia a dia', 'Dinheiro', 'Loja', 'Ajustes'].map(g => `<h2 class="g">${g}</h2><div class="menu">${MENU.filter(m => m[3] === g && !['inicio', 'pedidos', 'dinheiro'].includes(m[0])).map(([k, n, i]) => `<button data-a="aba" data-id="${k}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`).join(''); }
 
@@ -319,17 +323,19 @@ Object.assign(ACOES, {
   mes: d => { mes = somaMes(mes, +d); verPainel(true); },
   pausar: () => { bd.config.pausada = !bd.config.pausada; salvar(); verPainel(true); avisar(bd.config.pausada ? 'Loja em pausa. Ninguém consegue pedir.' : 'Loja aberta de novo.'); },
   meta: () => folha('Meta do mês', `<form id="fmeta">${campo('xmeta', 'Quanto quer vender por mês (R$)', din(bd.config.meta), 'inputmode="decimal"')}<p class="erro" role="alert"></p><button class="forte">Salvar</button></form>`),
-  avancar: n => { const p = pedido(n), px = proximo(p); if (!px) return; p.status = px[0]; if (p.status === 'pago') p.pagoEm = Date.now(); if (p.status === 'entregue') p.entregueEm = Date.now(); salvar(); verPainel(true); if ($('#folha').open) verPedido(n); avisar(`Pedido ${n}: ${etapa(p).toLowerCase()}.`); },
-  cancelar: (n, b) => { if (!certeza(b, 'Toque de novo para confirmar')) return; const p = pedido(n); p.status = 'cancelado'; p.canceladoEm = Date.now(); devolver(p); const c = bd.cupons.find(c => c.cod === p.cupom); if (c && c.usos) c.usos--; pronto('Pedido cancelado. Os itens voltaram para o estoque.'); },
+  avancar: n => { if (LIGADA) { const p = pedido(n), px = proximo(p); if (px) mudar(p, px[0]); return; } const p = pedido(n), px = proximo(p); if (!px) return; p.status = px[0]; if (p.status === 'pago') p.pagoEm = Date.now(); if (p.status === 'entregue') p.entregueEm = Date.now(); salvar(); verPainel(true); if ($('#folha').open) verPedido(n); avisar(`Pedido ${n}: ${etapa(p).toLowerCase()}.`); },
+  reativar: (n, b) => { if (certeza(b, 'Toque de novo: o Pix caiu mesmo?')) mudar(pedido(n), 'pago'); },
+  cancelar: (n, b) => { if (!certeza(b, 'Toque de novo para confirmar')) return; const p = pedido(n); if (LIGADA) return mudar(p, 'cancelado'); p.status = 'cancelado'; p.canceladoEm = Date.now(); devolver(p); const c = bd.cupons.find(c => c.cod === p.cupom); if (c && c.usos) c.usos--; pronto('Pedido cancelado. Os itens voltaram para o estoque.'); },
   copiaend: n => { const p = pedido(n); copiar(`${p.end}, CEP ${p.cep}\n${p.nome}, ${p.tel}${p.obs ? '\n' + p.obs : ''}`, 'Endereço copiado.'); },
   recibo: n => { const p = pedido(n); copiar(`*Tatiane by Lash*\nRecibo do pedido ${p.num}, ${dataBr(diaDe(p.pagoEm || p.criado))}\n\n${p.itens.map(i => `${i.q}x ${i.nome}${i.op ? ' (' + i.op + ')' : ''}: ${real(i.preco * i.q)}`).join('\n')}${p.desconto ? '\nDesconto: -' + real(p.desconto) : ''}\nFrete: ${real(p.frete)}\n*Total: ${real(totalPedido(p))}*\n${p.pagoEm ? 'Pago com ' + PAGAMENTOS[p.pag || 'pix'] : 'Aguardando pagamento'}`, 'Recibo copiado. É só colar no WhatsApp.'); },
+  linkped: n => copiar(linkPedido(pedido(n)), 'Link copiado.'),
   imprimir: n => etiqueta(pedido(n)),
   venda: () => { linhas = []; rasc = { vent: 'retirada', vsit: 'pago', vcanal: 'whatsapp', vpag: 'pix' }; verVenda(); }, compra: () => { linhas = []; rasc = { cpago: 'sim' }; verCompra(); },
   poevenda: () => porLinha(false), poecompra: () => porLinha(true),
   tiralinha: n => { linhas.splice(n, 1); refazEscolha(); },
   avisei: tel => { bd.fichas[tel] = { ...bd.fichas[tel], avisadaEm: Date.now() }; salvar(); setTimeout(() => verPainel(true), 400); },
   pagar: id => { const d = bd.despesas.find(x => x.id === id); d.pagoEm = d.pagoEm ? '' : diaDe(Date.now()); salvar(); verPainel(true); avisar(d.pagoEm ? 'Conta paga.' : 'Conta voltou para em aberto.'); },
-  apagadesp: (id, b) => { if (!certeza(b, 'Toque de novo para apagar')) return; bd.despesas = bd.despesas.filter(d => d.id !== id); pronto('Despesa apagada.'); },
+  apagadesp: (id, b) => { if (!certeza(b, 'Toque de novo para apagar')) return; const x = bd.despesas.find(d => d.id === id); if (x && x.serie) bd.despesas.forEach(d => { if (d.serie === x.serie) d.fixa = 0; }); /* apagar a do mês também encerra a repetição */ bd.despesas = bd.despesas.filter(d => d.id !== id); pronto('Despesa apagada.'); },
   ocultar: id => { const p = produto(id); p.oculto = !p.oculto; pronto(p.oculto ? 'Produto fora da loja.' : 'Produto de volta à loja.'); },
   duplicar: id => { const p = structuredClone(produto(id)); Object.assign(p, { id: 'p' + novoId(), foto: p.foto || `img/${id}.webp`, nome: p.nome + ' (cópia)', oculto: true, est: 0 }); if (p.vs) Object.keys(p.vs).forEach(k => { p.vs[k] = 0; }); bd.produtos.unshift(p); salvar(); verPainel(true); verEdicao(p.id); avisar('Cópia criada, ainda fora da loja.'); },
   apagaprod: (id, b) => { if (!certeza(b, 'Toque de novo para apagar')) return; bd.produtos = bd.produtos.filter(p => p.id !== id); pronto('Produto apagado.'); },
@@ -343,7 +349,7 @@ Object.assign(ACOES, {
   msgpadrao: (_, b) => { if (!certeza(b, 'Toque de novo para voltar aos originais')) return; bd.config.msgs = {}; salvar(); verPainel(); avisar('Textos originais de volta.'); },
   csvvendas: () => { const hj = diaDe(Date.now()), n = periodo === 'mes' ? +hj.slice(8) : +periodo, r = resumo(diaDe(Date.now() - (n - 1) * DIA), hj); baixar('vendas.csv', csv([['Data', 'Pedido', 'Cliente', 'WhatsApp', 'Itens', 'Produtos', 'Desconto', 'Frete', 'Total', 'Custo', 'Entrega paga', 'Taxa', 'Lucro', 'Pagamento', 'Origem', 'Região'], ...r.pedidos.map(p => [diaDe(p.pagoEm), p.num, p.nome, p.tel, p.itens.map(i => `${i.q}x ${i.nome} ${i.op}`.trim()).join(', '), cent(somaItens(p.itens)), p.desconto || 0, p.frete, totalPedido(p), cent(custoItens(p)), custoFrete(p), taxaPag(p), lucroPedido(p), PAGAMENTOS[p.pag || 'pix'], CANAIS[p.canal] || 'Site', p.zona || ''])]), 'text/csv'); avisar('Planilha de vendas baixada.'); },
   csvcaixa: () => { baixar(`caixa-${mes}.csv`, csv([['Data', 'Descrição', 'Valor'], ...caixa(mes).l.map(x => [x.d, x.desc, x.v])]), 'text/csv'); avisar('Planilha baixada.'); },
-  backup: () => { baixar(`tatiane-by-lash-${diaDe(Date.now())}.json`, JSON.stringify(bd), 'application/json'); avisar('Cópia baixada. Guarde em um lugar seguro.'); },
+  backup: () => { baixar(`tatiane-by-lash-${diaDe(Date.now())}.json`, JSON.stringify(LIGADA ? { v: 4, ...soPainel() } : bd), 'application/json'); avisar('Cópia baixada. Guarde em um lugar seguro.'); },
   limpar: (_, b) => { if (!certeza(b, 'Toque de novo para apagar os exemplos')) return; bd.pedidos = bd.pedidos.filter(p => !p.exemplo); bd.despesas = bd.despesas.filter(d => !d.exemplo); salvar(); verPainel(); avisar('Exemplos apagados. Agora é tudo de verdade.'); },
   zerar: (_, b) => { if (!certeza(b, 'Toque de novo para apagar tudo')) return; try { localStorage.removeItem(CHAVE); } catch (e) { /* sem memória */ } carregar(); aba = 'inicio'; verPainel(); avisar('Loja de volta ao exemplo.'); }
 });
@@ -368,7 +374,7 @@ function painelMudou(t) {
   if (t.id === 'eprod') { rasc.prod = t.value; rasc.op = ''; refazEscolha(); } else if (t.id === 'eop') rasc.op = t.value;
   else if (t.id === 'aprod') { rasc.prod = t.value; ACOES.acerto(); }
   else if (t.id === 'vent') { rasc.vent = t.value; $('#vend').hidden = t.value === 'retirada'; if (t.value === 'retirada') { rasc.vfrete = ''; $('#vfrete').value = ''; $('#vtot').innerHTML = resumoVenda(); } else if ($('#vcep').value) painelDigitou($('#vcep')); }
-  else if (t.id === 'bkp' && t.files[0]) t.files[0].text().then(x => { const s = JSON.parse(x); if (!s || !Array.isArray(s.produtos) || !Array.isArray(s.pedidos) || !s.config) throw 0; aplicar(s); bd.zonas.forEach(calcular); salvar(); verPainel(); avisar('Cópia restaurada.'); }).catch(() => avisar('Esse arquivo não é uma cópia da loja.'));
+  else if (t.id === 'bkp' && t.files[0]) t.files[0].text().then(x => { const s = JSON.parse(x); if (!s || !Array.isArray(s.produtos) || !Array.isArray(s.pedidos) || !s.config) throw 0; if (LIGADA) return pedirImportar(s); aplicar(s); bd.zonas.forEach(calcular); salvar(); verPainel(); avisar('Cópia restaurada.'); }).catch(() => avisar('Esse arquivo não é uma cópia da loja.'));
 }
 
 /* ================= salvar formulários ================= */
@@ -379,6 +385,7 @@ const SALVAR = {
     const tel = digitos(v('vtel')); if (tel && tel.length < 10) return erro('Confira o WhatsApp com DDD.');
     const d = v('vdesc') ? numero(v('vdesc')) : 0, fr = v('vfrete') ? numero(v('vfrete')) : 0, t = totalLinhas(); if (isNaN(d) || isNaN(fr) || d > t) return erro('Confira o frete e o desconto.');
     const e = v('vent'), x = e === 'expressa' ? expressa(v('vcep')) : {}; if (e !== 'retirada' && (!v('vendr') || digitos(v('vcep')).length !== 8)) return erro('Confira o CEP e o endereço.'); if (e === 'expressa' && !x.z) return erro('Esse CEP não tem expressa. Escolha Correios.');
+    if (LIGADA) { const b = f.querySelector('.forte'); b.disabled = true; return venderNoBanco({ status: v('vsit'), canal: v('vcanal'), pag: v('vpag'), entrega: e, zona: x.z ? x.z.nome : '', grupo: x.z ? x.z.grupo : '', prazo: x.z ? x.z.max : 0, frete: fr, desconto: d, nome: v('vnome'), tel, cep: e === 'retirada' ? '' : v('vcep'), end: e === 'retirada' ? '' : v('vendr'), itens: linhas }).catch(m => { b.disabled = false; erro(m.message); }); }
     const n = Math.max(0, ...bd.pedidos.map(p => p.num)) + 1, ag = Date.now(), s = v('vsit');
     bd.pedidos.unshift({ num: n, criado: ag, status: s, ...(s !== 'novo' ? { pagoEm: ag } : {}), ...(s === 'entregue' ? { entregueEm: ag } : {}), canal: v('vcanal'), pag: v('vpag'), entrega: e, zona: x.z ? x.z.nome : '', grupo: x.z ? x.z.grupo : '', prazo: x.z ? x.z.max : 0, frete: fr, desconto: d, nome: v('vnome'), tel, cep: e === 'retirada' ? '' : v('vcep'), end: e === 'retirada' ? '' : v('vendr'), itens: structuredClone(linhas) });
     linhas.forEach(i => movimentar(i.id, i.op, -i.q, 'Venda', 'Pedido ' + n)); pronto(`Venda ${n} registrada.`);
@@ -423,7 +430,8 @@ const SALVAR = {
     const r = dias.findIndex(d => d.on && (!d.abre || !d.fecha || minutos(d.abre) >= minutos(d.fecha))); if (r >= 0) return erro(`${SEMANA[r]}: o último envio precisa ser depois da abertura.`);
     bd.zonas.forEach((z, i) => { z.km = km[i]; }); Object.assign(bd.config, ns, { expressa: $('#cexp').checked, dias, correioSp: sp, correioBr: br }); bd.zonas.forEach(calcular); pronto('Entrega salva.');
   },
-  floja(f, v, erro) { const t = {}; for (const k of Object.keys(PAGAMENTOS)) { t[k] = v('lt-' + k) ? numero(v('lt-' + k)) : 0; if (isNaN(t[k]) || t[k] >= 100) return erro('Confira as taxas.'); } f.querySelectorAll('[data-k]').forEach(i => { bd.config[i.dataset.k] = i.value.trim(); }); Object.assign(bd.config, { taxas: t, pausada: $('#lpausa').checked, cicloPadrao: Math.max(5, parseInt(v('lciclo'), 10) || 25) }); pronto('Dados salvos.'); }
+  floja(f, v, erro) { const t = {}; for (const k of Object.keys(PAGAMENTOS)) { t[k] = v('lt-' + k) ? numero(v('lt-' + k)) : 0; if (isNaN(t[k]) || t[k] >= 100) return erro('Confira as taxas.'); } f.querySelectorAll('[data-k]').forEach(i => { bd.config[i.dataset.k] = i.value.trim(); }); Object.assign(bd.config, { taxas: t, pausada: $('#lpausa').checked, validadePix: Math.min(1440, Math.max(10, parseInt(v('lval'), 10) || 60)), cicloPadrao: Math.max(5, parseInt(v('lciclo'), 10) || 25) }); pronto('Dados salvos.'); }
 };
 function salvarPainel(f) { const g = SALVAR[f.id]; if (!g) return; const e = f.querySelector('.erro'); if (e) e.textContent = ''; g(f, id => $('#' + id).value.trim(), t => { e.textContent = t; e.scrollIntoView({ block: 'center' }); }); }
 setInterval(() => { if (location.hash === '#painel' && ['inicio', 'pedidos'].includes(aba) && !$('#folha').open && !(document.activeElement && document.activeElement.matches('input'))) verPainel(true); }, 60000);
+Object.assign(ACOES, ACOES_BANCO);

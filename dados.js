@@ -1,5 +1,5 @@
-/* Dados da loja. Produtos, preços, fretes e prazos abaixo são EXEMPLOS:
-   a Tatiane troca tudo pelo painel. */
+/* Regras e contas da loja. Com o banco ligado (config.js), regiões e configurações vêm de lá;
+   os valores daqui servem para a demonstração e para o primeiro cadastro. */
 const CHAVE = 'tatiane_by_lash_loja_v2';
 
 const CATEGORIAS = [
@@ -7,25 +7,6 @@ const CATEGORIAS = [
   ['descartaveis', 'Descartáveis'], ['kits', 'Kits']
 ];
 const TAM = ['8 mm', '9 mm', '10 mm', '11 mm', '12 mm', '13 mm', '14 mm', 'Mix 8 a 14'];
-
-const PRODUTOS = [
-  { id: 'fio', cat: 'cilios', nome: 'Fio a fio clássico', info: 'Caixinha com 16 linhas, espessura 0.15', preco: 34.9, custo: 15.5, min: 8, est: 24, op: { Curvatura: ['C', 'D'], Tamanho: TAM } },
-  { id: 'russo', cat: 'cilios', nome: 'Volume russo', info: 'Caixinha com 16 linhas, espessura 0.07', preco: 36.9, custo: 16.9, min: 10, est: 30, dest: 1, op: { Curvatura: ['C', 'CC', 'D'], Tamanho: TAM } },
-  { id: 'mega', cat: 'cilios', nome: 'Mega volume', info: 'Caixinha com 16 linhas, espessura 0.03', preco: 39.9, custo: 18.5, min: 6, est: 12, dest: 1, novo: 1, op: { Curvatura: ['C', 'CC', 'D'], Tamanho: TAM } },
-  { id: 'ipsilon', cat: 'cilios', nome: 'Volume brasileiro Y', info: 'Fios em Y prontos, 12 linhas', preco: 38.9, custo: 17.9, min: 6, est: 18, de: 44.9, op: { Curvatura: ['C', 'D'], Tamanho: TAM } },
-  { id: 'fox', cat: 'cilios', nome: 'Efeito fox', info: 'Base reta e ponta alta, espessura 0.07', preco: 42.9, custo: 19.9, min: 5, est: 3, novo: 1, op: { Curvatura: ['L', 'M'], Tamanho: TAM } },
-  { id: 'cola', cat: 'colas', nome: 'Cola preta rápida', info: 'Frasco de 5 ml, para quem já tem prática', preco: 89.9, custo: 42, min: 4, est: 9, dest: 1, urg: 1 },
-  { id: 'cola3', cat: 'colas', nome: 'Cola preta iniciante', info: 'Frasco de 5 ml, secagem mais lenta', preco: 79.9, custo: 36, min: 3, est: 7, urg: 1 },
-  { id: 'primer', cat: 'colas', nome: 'Primer', info: 'Frasco de 15 ml, limpa antes da aplicação', preco: 32.9, custo: 12.5, min: 4, est: 14, novo: 1 },
-  { id: 'removedor', cat: 'colas', nome: 'Removedor em creme', info: 'Pote de 5 g, não escorre', preco: 29.9, custo: 11.9, min: 4, est: 11, de: 36.9, urg: 1 },
-  { id: 'pcurva', cat: 'pincas', nome: 'Pinça curva para volume', info: 'Aço inox, fecha até a ponta', preco: 64.9, custo: 27, min: 2, est: 6, dest: 1 },
-  { id: 'preta', cat: 'pincas', nome: 'Pinça reta de isolamento', info: 'Aço inox, ponta fina', preco: 54.9, custo: 22, min: 2, est: 8, novo: 1 },
-  { id: 'pads', cat: 'descartaveis', nome: 'Pads de gel', info: 'Pacote com 50 pares', preco: 44.9, custo: 19.5, min: 6, est: 20, dest: 1, urg: 1 },
-  { id: 'fita', cat: 'descartaveis', nome: 'Fita microporosa', info: 'Rolo de 12 mm por 9 m', preco: 8.9, custo: 2.9, min: 10, est: 40, urg: 1 },
-  { id: 'escova', cat: 'descartaveis', nome: 'Escovinhas', info: 'Pacote com 50 unidades', preco: 14.9, custo: 5.2, min: 8, est: 35, de: 18.9, op: { Cor: ['Preta', 'Rosa'] } },
-  { id: 'kit', cat: 'kits', nome: 'Kit socorro', info: 'Cola rápida, pads, fita e escovinhas', preco: 139.9, custo: 63, min: 2, est: 5, dest: 1, urg: 1 },
-  { id: 'kitini', cat: 'kits', nome: 'Kit primeira aplicação', info: 'Fio a fio, cola iniciante, 2 pinças e descartáveis', preco: 269.9, custo: 121, min: 1, est: 4 }
-];
 
 /* Regiões da entrega expressa. "de" e "ate" são os 3 primeiros números do CEP.
    km = distância de rua estimada a partir da saída da loja, na zona leste.
@@ -115,6 +96,7 @@ const CONFIG = {
   preparo: 15, kmh: 30, limiteKm: 40,
   // frete = base + valor por km, com um mínimo
   freteBase: 5, freteKm: 1.5, freteMinimo: 12,
+  validadePix: 60,              // minutos que o estoque fica reservado sem pagamento
   tetoExpressa: 500,            // limite de valor do envio pela Uber sem proteção de item
   correioSp: 18.9, correioBr: 29.9
 };
@@ -157,13 +139,13 @@ function aplicar(s) {
   }
   prepararProdutos(bd.produtos);
 }
-function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(bd)); } catch (e) { if (bd.produtos.some(p => p.foto)) avisar('A memória deste aparelho encheu. Use menos fotos no teste.'); } }
+function salvar() { if (LIGADA) return guardar(); try { localStorage.setItem(CHAVE, JSON.stringify(bd)); } catch (e) { if (bd.produtos.some(p => p.foto)) avisar('A memória deste aparelho encheu. Use menos fotos no teste.'); } }
 
 /* ---------- contas ---------- */
 /** Prazo máximo (de 5 em 5 minutos) e frete de uma região, a partir da distância. */
 function calcular(z) {
   const c = bd.config;
-  z.max = Math.ceil((c.preparo + z.km / c.kmh * 60) / 5) * 5;
+  z.max = Math.ceil((c.preparo + z.km * 60 / c.kmh) / 5) * 5;
   z.frete = Math.max(c.freteMinimo, Math.round(c.freteBase + c.freteKm * z.km));
 }
 const atendidas = () => bd.zonas.filter(z => z.km <= bd.config.limiteKm);

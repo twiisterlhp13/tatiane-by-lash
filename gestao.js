@@ -63,7 +63,7 @@ function gerarFixas() {
   bd.despesas.filter(d => d.serie).forEach(d => { if (!series[d.serie] || d.venc > series[d.serie].venc) series[d.serie] = d; });
   Object.values(series).forEach(u => {
     if (!u.fixa) return; let m = u.venc.slice(0, 7);
-    while (m < alvo) { m = somaMes(m, 1); const ult = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(); bd.despesas.push({ ...u, id: novoId(), venc: m + '-' + p2(Math.min(u.dia, ult)), pagoEm: '' }); }
+    while (m < alvo) { m = somaMes(m, 1); const ult = new Date(+m.slice(0, 4), +m.slice(5), 0).getDate(); bd.despesas.push({ ...u, id: u.serie + '-' + m, venc: m + '-' + p2(Math.min(u.dia, ult)), pagoEm: '' }); }
   });
 }
 
@@ -106,7 +106,7 @@ function reposicao() {
 /* ---------- cupons ---------- */
 /** Confere um cupom e diz quanto ele desconta. */
 function cupom(cod, total, frete) {
-  const c = bd.cupons.find(c => c.cod === String(cod || '').trim().toUpperCase());
+  const c = [bd.cupomLido, ...bd.cupons].find(c => c && c.cod === String(cod || '').trim().toUpperCase());
   if (!c || !c.ativo) return { erro: 'Cupom não encontrado.' };
   if (c.ate && diaDe(Date.now()) > c.ate) return { erro: 'Esse cupom venceu.' };
   if (c.max && c.usos >= c.max) return { erro: 'Esse cupom já foi todo usado.' };
@@ -143,27 +143,11 @@ function funcionamento(agora = agoraSp()) {
   for (let i = 0; i < 8; i++) { const n = (h0 + i) % 7, x = d[n]; if (x.on && (i || agora < minutos(x.abre))) return { aberto: false, volta: (i === 0 ? 'hoje' : i === 1 ? 'amanhã' : SEMANA[n].toLowerCase()) + ' às ' + x.abre }; }
   return { aberto: false, volta: '' };
 }
-
-/* ---------- exemplos, para o painel não abrir vazio ---------- */
-function dadosExemplo(prods, zonas) {
-  let s = 11; const R = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, um = l => l[Math.floor(R() * l.length)];
-  const gente = [['Camila Souza', 3], ['Renata Lima', 9], ['Juliana Alves', 36], ['Patrícia Rocha', 28], ['Bruna Martins', 25], ['Aline Costa', 32], ['Fernanda Dias', 52], ['Larissa Melo', 27], ['Vanessa Pires', 30], ['Débora Nunes', 0], ['Tainá Barros', 24], ['Michele Prado', 56]];
-  const agora = Date.now(), base = new Date(); base.setHours(0, 0, 0, 0); const pedidos = []; let num = 1;
-  const criar = (t, status) => {
-    const g = Math.min(gente.length - 1, Math.floor(R() * R() * gente.length * 1.25)), z = zonas[gente[g][1]], itens = [], n = 1 + Math.floor(R() * 2.4);
-    for (let i = 0; i < n; i++) { const p = um(prods), op = um(combos(p)) || ''; if (!itens.some(x => x.id === p.id)) itens.push({ id: p.id, nome: p.nome, op, q: R() < .25 ? 2 : 1, preco: p.preco, custo: p.custo }); }
-    const entrega = g === 9 ? 'retirada' : R() < .8 ? 'expressa' : 'correio', frete = entrega === 'expressa' ? z.frete : entrega === 'correio' ? 18.9 : 0;
-    const p = { num: num++, exemplo: 1, criado: t, status, canal: um(['site', 'site', 'site', 'whatsapp', 'whatsapp', 'instagram']), pag: R() < .85 ? 'pix' : 'credito', entrega, zona: entrega === 'expressa' ? z.nome : '', grupo: entrega === 'expressa' ? z.grupo : '', prazo: z.max, frete, nome: gente[g][0], tel: '119555501' + p2(g + 1), cep: entrega === 'retirada' ? '' : String(z.de).padStart(3, '0') + '10-000', end: entrega === 'retirada' ? '' : 'Rua de Exemplo, ' + (g * 13 + 20), itens, desconto: 0 };
-    if (status !== 'novo') { p.pagoEm = t + 4 * 6e4; if (entrega === 'expressa') p.freteReal = cent(frete * (.8 + R() * .35)); }
-    if (status === 'entregue') p.entregueEm = t + (25 + R() * 45) * 6e4;
-    pedidos.unshift(p);
-  };
-  for (let d = 75; d >= 1; d--) { const q = R() < .28 ? 0 : 1 + (R() < .3 + (75 - d) / 250 ? 1 : 0); for (let i = 0; i < q; i++) criar(base.getTime() - d * DIA + (8 + R() * 11) * 36e5, R() < .04 ? 'cancelado' : 'entregue'); }
-  criar(agora - 31 * 6e4, 'separado'); criar(agora - 17 * 6e4, 'pago'); criar(agora - 5 * 6e4, 'novo');
-  pedidos.slice(0, 3).forEach((p, i) => { const z = zonas[[29, 35, 32][i]] || zonas[25]; Object.assign(p, { entrega: 'expressa', zona: z.nome, grupo: z.grupo, prazo: z.max, frete: z.frete, cep: String(z.de).padStart(3, '0') + '10-000', end: 'Rua de Exemplo, ' + (100 + i) }); });
-  const m0 = mesDe(agora), m1 = somaMes(m0, -1), despesas = [];
-  const d = (desc, cat, valor, venc, pago, x = {}) => despesas.push({ id: novoId() + despesas.length, desc, cat, valor, venc, pagoEm: pago ? venc : '', exemplo: 1, ...x });
-  [m1, m0].forEach((m, i) => { d('Internet e celular', 'Internet e celular', 99.9, m + '-10', !i || diaDe(agora) >= m + '-10', { serie: 'net', fixa: 1, dia: 10 }); d('Anúncio no Instagram', 'Marketing', 150, m + '-05', !i || diaDe(agora) >= m + '-05'); d('Embalagens e etiquetas', 'Embalagem', 84.5, m + '-08', !i || diaDe(agora) >= m + '-08'); d('Reposição de cílios e cola', 'Estoque', i ? 890 : 1240, m + '-12', !i || diaDe(agora) >= m + '-12', { estoque: 1, fornecedor: 'Fornecedor de exemplo' }); });
-  d('Pinças e pads', 'Estoque', 420, diaDe(agora + 3 * DIA), false, { estoque: 1, fornecedor: 'Fornecedor de exemplo' });
-  return { pedidos, despesas };
+/** Quando o prazo da expressa começa a contar: no pagamento ou, com a loja fechada, na próxima abertura.
+    São Paulo fica sempre em UTC-3. */
+function inicioPrazo(t) {
+  const s = new Date(t - 3 * 36e5);
+  for (let i = 0; i < 8; i++) { const zero = Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate() + i, 3), x = bd.config.dias[(s.getUTCDay() + i) % 7]; if (x.on && t < zero + minutos(x.fecha) * 6e4) return Math.max(t, zero + minutos(x.abre) * 6e4); }
+  return t;
 }
+const chegaEm = p => inicioPrazo(p.pagoEm) + p.prazo * 6e4;

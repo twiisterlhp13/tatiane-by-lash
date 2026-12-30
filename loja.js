@@ -56,6 +56,7 @@ function verLoja() {
   <section class="abre" id="inicio"><picture><source media="(min-width:860px)" srcset="img/capa-real.webp"><img src="img/capa-real-m.webp" alt="Olho de cliente com extensão de cílios em volume" width="900" height="710"></picture>
     <div class="txt"><h1>Acabou no meio do atendimento?</h1><p>Cílios, cola e descartáveis na sua porta. ${rapida ? `Na ${h(rapida.grupo.toLowerCase())}, a partir de ${rapida.max} minutos.` : ''}</p>
     <form id="fcep"><label for="cep">Veja a que horas chega</label><div><input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" value="${h(bd.cep)}"><button>Consultar</button></div></form><div id="rcep" aria-live="polite">${respostaCep()}</div></div></section>
+  ${rep && rep.codigo ? `<section class="repor"><div><b>Pedido ${rep.num}</b><span>Veja em que etapa está</span></div><a href="#pedido/${h(rep.codigo)}">Acompanhar</a></section>` : ''}
   ${rep ? `<section class="repor"><div><b>Repor o de sempre</b><span>${h(rep.itens.map(i => i.q + ' ' + i.nome + (i.op ? ' (' + i.op + ')' : '')).join(', '))}</span></div><button data-a="repetir">Pôr na sacola</button></section>` : ''}
   ${trilho('destaques', 'Destaques', v.filter(p => p.dest))}
   <section class="curvas"><h2>Compre pela curvatura</h2><div>${Object.entries(CURVAS).map(([k, x]) => `<button data-a="curva" data-id="${k}">${fio(k)}<b>${k}</b><span>${x[2]}</span></button>`).join('')}</div></section>
@@ -131,6 +132,7 @@ function blocoEntrega() {
   <p class="soma"><span>Produtos</span><b>${real(t)}</b></p><p class="soma"><span>Frete</span><b>${f ? real(f) : 'Grátis'}</b></p><p class="soma total"><span>Total no Pix</span><b>${real(cent(t - (cp.desc || 0) + f))}</b></p>`;
 }
 function verFechamento() {
+  if (LIGADA) atualizarVitrine().then(() => { if ($('#bent')) { conferirSacola(); refazerEntrega(); } }, () => 0);
   conferirSacola(); if (!bd.sacola.length) return verSacola();
   const c = bd.cliente, campo = (id, r, at = '') => `<label for="${id}">${r}<input id="${id}" value="${h(c[id] || '')}" ${at}></label>`;
   abrirFolha(`<button class="fecha" data-a="fechar" aria-label="Fechar">${ic('x')}</button><button class="volta" data-a="sacola">${ic('volta')}Sacola</button><h2>Entrega</h2><form id="fped" novalidate>
@@ -144,7 +146,7 @@ function verFechamento() {
 const ajustarEndereco = () => { const e = $('#ender'); if (e) e.hidden = entrega === 'retirada'; };
 function refazerEntrega() { $('#bent').innerHTML = blocoEntrega(); ajustarEndereco(); }
 
-function fazerPedido() {
+async function fazerPedido() {
   const v = id => $('#' + id).value.trim(), erro = (t, id) => { $('#fped > .erro').textContent = t; if (id) $('#' + id).focus(); };
   if (v('fnome').length < 2) return erro('Escreva seu nome.', 'fnome');
   const tel = digitos(v('ftel')); if (tel.length < 10 || tel.length > 13) return erro('Confira o WhatsApp com DDD.', 'ftel');
@@ -154,6 +156,7 @@ function fazerPedido() {
   if (bd.config.pausada) return erro('A loja está em pausa agora. Tente mais tarde.');
   const falta = bd.sacola.find(i => i.q > estoque(produto(i.id), i.op));
   if (falta) return erro(`${falta.nome}${falta.op ? ' (' + falta.op + ')' : ''}: só temos ${estoque(produto(falta.id), falta.op)} em estoque. Ajuste a sacola.`);
+  if (LIGADA) return enviarPedido(v, erro, tel, op);
   const num = Math.max(0, ...bd.pedidos.map(p => p.num)) + 1, cp = bd.cupom ? cupom(bd.cupom, sacolaTotal(), op.f) : {};
   if (cp.erro) { bd.cupom = ''; refazerEntrega(); return erro(cp.erro); }
   const p = { num, criado: Date.now(), status: 'novo', entrega, zona: op.z ? op.z.nome : '', grupo: op.z ? op.z.grupo : '', prazo: op.z ? op.z.max : 0, canal: 'site', pag: 'pix', frete: cp.c ? cp.frete : op.f, freteCheio: op.f, desconto: cp.desc || 0, cupom: cp.c ? cp.c.cod : '', nome: v('fnome'), tel, cep: entrega === 'retirada' ? '' : bd.cep, end: entrega === 'retirada' ? '' : [v('fend'), v('fcomp'), v('fcid')].filter(Boolean).join(', '), obs: v('fobs'), itens: bd.sacola.map(i => ({ ...i, custo: produto(i.id).custo || 0 })) };
@@ -165,6 +168,48 @@ const totalPedido = p => cent(somaItens(p.itens) - (p.desconto || 0) + p.frete);
 const nomeEntrega = p => ({ expressa: 'Expressa', correio: 'Correios', retirada: 'Retirada' }[p.entrega]);
 function textoPedido(p) {
   return `Oi! Fiz o pedido *${p.num}* na Tatiane by Lash.\n\n${p.itens.map(i => `${i.q}x ${i.nome}${i.op ? ' (' + i.op + ')' : ''}: ${real(i.preco * i.q)}`).join('\n')}${p.desconto ? '\nDesconto: -' + real(p.desconto) : ''}\n\nEntrega: ${nomeEntrega(p)}, ${real(p.frete)}\n*Total: ${real(totalPedido(p))}*\n\n${p.nome}${p.end ? '\n' + p.end + '\nCEP ' + p.cep : ''}${p.obs ? '\nObs.: ' + p.obs : ''}\n\nVou mandar o comprovante do Pix aqui.`;
+}
+/** Manda o pedido ao banco, que confere preço, frete, cupom e estoque e devolve o número. */
+async function enviarPedido(v, erro, tel, op) {
+  const b = $('#fped > .forte'); if (b.disabled) return; b.disabled = true; b.textContent = 'Enviando pedido';
+  const cp = bd.cupom ? cupom(bd.cupom, sacolaTotal(), op.f) : {};
+  const total = cent(sacolaTotal() - (cp.desc || 0) + (cp.c ? cp.frete : op.f));
+  // a chave repete enquanto o pedido for o mesmo: dois toques, ou internet caindo, não criam dois pedidos
+  const corpo = { nome: v('fnome'), tel, cep: bd.cep, end: entrega === 'retirada' ? '' : [v('fend'), v('fcomp'), v('fcid')].filter(Boolean).join(', '), obs: v('fobs'), entrega, cupom: cp.c ? cp.c.cod : '', total, itens: bd.sacola.map(i => ({ id: i.id, op: i.op, q: i.q })) };
+  const marca = JSON.stringify(corpo); if (!bd.envio || bd.envio.marca !== marca) bd.envio = { marca, chave: crypto.randomUUID() }; guardar();
+  try {
+    const p = await chamar('criar_pedido', { p: { ...corpo, chave: bd.envio.chave } });
+    bd.meus.unshift({ num: p.num, codigo: p.codigo, itens: p.itens }); bd.meus.length = Math.min(bd.meus.length, 5);
+    Object.assign(bd, { sacola: [], cupom: '', cupomLido: null, envio: null }); guardar();
+    fecharFolha(); location.hash = '#pedido/' + p.codigo;
+  } catch (e) {
+    await atualizarVitrine().catch(() => 0); conferirSacola(); refazerEntrega();
+    b.disabled = false; b.textContent = 'Fazer pedido'; erro(e.message);
+  }
+}
+
+/* ---------- acompanhamento do pedido, pelo link que só a cliente tem ---------- */
+let acompanha = '', relogioPedido = 0;
+async function verAcompanha(codigo, quieto) {
+  acompanha = codigo; clearTimeout(relogioPedido);
+  if (!quieto) $('#app').innerHTML = `<header class="topo adm"><a class="nome" href="#inicio">${marca()}</a><a class="ver" href="#inicio">Voltar à loja</a></header><main class="acomp" id="acomp" aria-live="polite"><p class="vazio">Buscando seu pedido.</p></main>`;
+  let p; try { p = await chamar('ver_pedido', { p_codigo: codigo }); } catch (e) { p = undefined; }
+  if (acompanha !== codigo || !$('#acomp')) return;
+  if (p === null) { $('#acomp').innerHTML = '<h1>Pedido não encontrado</h1><p>Confira se o link está completo ou chame a loja no WhatsApp.</p>'; return; }
+  relogioPedido = setTimeout(() => { if (location.hash === '#pedido/' + codigo) verAcompanha(codigo, true); }, document.hidden ? 60000 : 15000);
+  if (!p) { if (!quieto) $('#acomp').innerHTML = '<h1>Sem conexão agora</h1><p>Vou tentar de novo sozinha em alguns segundos.</p>'; return; }
+  const html = telaAcompanha(p, codigo); if (verAcompanha.html !== html || !quieto) { $('#acomp').innerHTML = html; verAcompanha.html = html; }
+}
+function telaAcompanha(p, codigo) {
+  const c = bd.config, hora = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' }), ordem = ['novo', 'pago', 'separado', 'caminho', 'entregue'], n = ordem.indexOf(p.status), ret = p.entrega === 'retirada';
+  const nomes = ['Pedido recebido', 'Pagamento confirmado', ret ? 'Pronto para retirar' : 'Pedido separado', 'Saiu para entrega', ret ? 'Retirado' : 'Entregue'].filter((_, i) => !(ret && i === 3)), at = ret && n > 2 ? n - 1 : n;
+  const link = /^https:\/\//.test(p.rastreio || '');
+  return `<h1>Pedido ${p.num}</h1>${p.status === 'cancelado' ? `<p class="res claroo"><span><b>${p.motivo === 'vencido' ? 'O tempo para pagar terminou' : 'Pedido cancelado'}</b>${p.motivo === 'vencido' ? 'Os produtos voltaram para a loja. Se você já pagou, chame a gente no WhatsApp.' : 'Qualquer dúvida, chame a gente no WhatsApp.'}</span></p>` : `<ol class="etapas">${nomes.map((t, i) => `<li class="${i < at ? 'ok' : i === at ? 'ok ja' : ''}" ${i === at ? 'aria-current="step"' : ''}>${t}</li>`).join('')}</ol>`}
+  ${p.status === 'novo' ? `<section class="cx"><h2>Pague com Pix</h2><p class="gde">${real(totalPedido(p))}</p>${p.venceEm ? `<p>Seus produtos ficam reservados até ${hora(p.venceEm)}.</p>` : ''}${c.pixChave ? `<label for="copia">Pix copia e cola<textarea id="copia" readonly rows="4">${h(pix(totalPedido(p), p.num))}</textarea></label><button class="forte" data-a="copiarpix">Copiar código Pix</button>` : '<p>A loja vai mandar a chave Pix pelo WhatsApp.</p>'}<p class="nota">Depois de pagar, mande o comprovante. Esta página muda sozinha quando o pagamento for confirmado.</p></section>` : ''}
+  ${p.entrega === 'expressa' && p.pagoEm && ['pago', 'separado', 'caminho'].includes(p.status) ? `<section class="cx"><h2>Chega ${diaDe(chegaEm(p)) === diaDe(Date.now()) ? '' : dataBr(diaDe(chegaEm(p))) + ', '}até ${hora(chegaEm(p))}</h2><p>${h(p.zona)}. Trânsito e chuva podem atrasar.</p></section>` : ''}
+  ${p.rastreio ? `<section class="cx"><h2>Acompanhe a entrega</h2>${link ? `<a class="claro" href="${h(p.rastreio)}" target="_blank" rel="noopener">Abrir rastreio</a>` : `<p>Código: <b>${h(p.rastreio)}</b></p>`}</section>` : ''}
+  <section class="cx"><h2>Resumo</h2><ul class="linhas">${p.itens.map(i => `<li><span>${i.q}x ${h(i.nome)}${i.op ? `<small>${h(i.op)}</small>` : ''}</span><b>${real(i.preco * i.q)}</b></li>`).join('')}${p.desconto ? `<li><span>Desconto ${h(p.cupom)}</span><b>-${real(p.desconto)}</b></li>` : ''}<li><span>${nomeEntrega(p)}${p.end ? `<small>${h(p.end)}</small>` : ''}</span><b>${p.frete ? real(p.frete) : 'Grátis'}</b></li><li class="tt"><span>Total</span><b>${real(totalPedido(p))}</b></li></ul></section>
+  ${c.whatsapp ? `<a class="claro" href="${h(linkZap(c.whatsapp, p.status === 'novo' ? textoPedido(p) : `Oi! É sobre o pedido ${p.num}.`))}" target="_blank" rel="noopener">${p.status === 'novo' ? 'Enviar comprovante no WhatsApp' : 'Falar com a loja'}</a>` : ''}<button class="fino" data-a="copialink">Copiar o link deste pedido</button>`;
 }
 function verPronto(p) {
   const c = bd.config;
@@ -183,7 +228,8 @@ const ACOES = {
   curva: k => { curva = k; filtro = 'tudo'; ACOES.filtro('tudo', null, k); if (k) $('#produtos').scrollIntoView(); },
   ircep: () => { scrollTo(0, 0); $('#cep').focus(); },
   rolar: (d, b) => { const f = b.closest('.trilho').querySelector('.fila'); f.scrollBy({ left: d * f.clientWidth * .8, behavior: 'smooth' }); },
-  poecupom: () => { const c = $('#fcupom').value, t = sacolaTotal(), r = cupom(c, t, 0); if (r.erro) { $('#ecupom').textContent = r.erro; return; } bd.cupom = r.c.cod; salvar(); refazerEntrega(); },
+  copialink: () => copiar(location.href, 'Link copiado. Guarde para acompanhar.'),
+  poecupom: async () => { const c = $('#fcupom').value, t = sacolaTotal(); if (LIGADA) { try { bd.cupomLido = await chamar('conferir_cupom', { p_cod: c, p_total: t }); } catch (e) { $('#ecupom').textContent = e.message; return; } } const r = cupom(c, t, 0); if (r.erro) { $('#ecupom').textContent = r.erro; return; } bd.cupom = r.c.cod; salvar(); refazerEntrega(); },
   tiracupom: () => { bd.cupom = ''; salvar(); refazerEntrega(); },
   menos: n => { const i = bd.sacola[n]; if (--i.q < 1) bd.sacola.splice(n, 1); salvar(); contar(); verSacola(); },
   maisum: n => { const i = bd.sacola[n]; if (adicionar(i.id, i.op)) verSacola(); },
@@ -194,12 +240,15 @@ function copiar(t, ok) { Promise.resolve().then(() => navigator.clipboard.writeT
 
 function rota() {
   document.body.classList.toggle('adm', location.hash === '#painel');
-  if (location.hash === '#painel') { verPainel(); scrollTo(0, 0); return; }
+  const ped = /^#pedido\/([0-9a-f]{32})$/.exec(location.hash);
+  if (ped && LIGADA) { document.body.classList.add('adm'); verAcompanha(ped[1]); scrollTo(0, 0); return; }
+  if (location.hash === '#painel') { if (LIGADA && !logada()) entrar(); else verPainel(); scrollTo(0, 0); return; }
   if (!$('.abre')) verLoja();
   const alvo = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (alvo) alvo.scrollIntoView();
 }
-function iniciar() {
-  carregar(); rota(); addEventListener('hashchange', rota);
+async function iniciar() {
+  if (LIGADA) await ligar(); else carregar();
+  rota(); addEventListener('hashchange', rota);
   document.addEventListener('click', e => {
     if (e.target.id === 'folha') return fecharFolha();
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -215,7 +264,7 @@ function iniciar() {
     else painelDigitou(t);
   });
   document.addEventListener('change', e => { painelMudou(e.target); const t = e.target; if (t.id === 'pfoto') lerFoto(t, f => { novaFoto = f; $('#pver').innerHTML = `<img src="${f}" alt="">`; });
-    if (t.dataset.foto) lerFoto(t, f => { produto(t.dataset.foto).foto = f; avisar('Foto trocada.'); salvar(); verPainel(); }); });
+    if (t.dataset.foto) lerFoto(t, f => { produto(t.dataset.foto).foto = f; avisar('Foto trocada.'); salvar(); verPainel(true); }); });
   document.addEventListener('submit', e => {
     e.preventDefault(); const f = e.target;
     if (f.id === 'fcep') { $('#rcep').innerHTML = respostaCep() || '<p class="res">' + ic('pino') + '<span><b>CEP incompleto</b>Digite os 8 números.</span></p>'; $('#cep').blur(); }

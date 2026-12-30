@@ -1,7 +1,8 @@
 /* Imagens, ícones e a marca. As fotos dos produtos na pasta img são do Pexels
    (uso comercial livre) e só ilustram: no painel, cada produto recebe a foto do item vendido. */
+const COM_FOTO = ['fio', 'russo', 'mega', 'ipsilon', 'fox', 'cola', 'cola3', 'primer', 'removedor', 'pcurva', 'preta', 'pads', 'fita', 'escova', 'kit', 'kitini'];
 const PADRAO = { cilios: 'fio', colas: 'cola', pincas: 'pcurva', descartaveis: 'pads', kits: 'kit' };
-const foto = (p, larg = 440) => `<img src="${h(p.foto || 'img/' + (PRODUTOS.some(x => x.id === p.id) ? p.id : PADRAO[p.cat] || 'fio') + '.webp')}" alt="" width="${larg}" height="${larg * 1.25}" loading="lazy" decoding="async">`;
+const foto = (p, larg = 440) => `<img src="${h(p.foto || 'img/' + (COM_FOTO.includes(p.id) ? p.id : PADRAO[p.cat] || 'fio') + '.webp')}" alt="" width="${larg}" height="${larg * 1.25}" loading="lazy" decoding="async">`;
 
 /* Perfil de cada curvatura: quanto o fio dobra (radianos) e em que parte começa a dobrar. */
 const CURVAS = {
