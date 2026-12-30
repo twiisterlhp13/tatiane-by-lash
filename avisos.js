@@ -29,6 +29,8 @@ const TEXTO_AVISO = {
   negado: 'As notificações estão bloqueadas. Nas configurações do celular, abra as notificações deste app (ou do Chrome) e permita.',
   instalar: 'No iPhone, instale primeiro: abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início. Depois abra pelo ícone.', sem: 'Este navegador não recebe avisos. Use o Chrome no Android ou o app instalado no iPhone.'
 };
+/** No iPhone, o app instalado tem login próprio: melhor instalar antes de entrar. */
+const dicaIphone = () => ehIphone && !instalado() ? `<section class="cx av"><h2>Instale antes de entrar</h2><ol class="passos"><li>No Safari, toque em Compartilhar, o quadrado com a seta para cima.</li><li>Toque em Adicionar à Tela de Início e confirme.</li><li>Abra pelo ícone Painel Lash e entre por lá.</li></ol></section>` : '';
 /** Cartão do painel. No Início aparece só enquanto falta ligar ou instalar. */
 function cartaoAvisos(completo) {
   if (!LIGADA || aviso === 'buscando' || (!completo && aviso === 'ligado' && !convite) || (!completo && ['sem', 'negado'].includes(aviso))) return '';

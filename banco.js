@@ -50,7 +50,7 @@ async function abrirSessao() {
 }
 function entrar(erro = '') {
   $('#app').innerHTML = `<header class="topo adm"><span class="nome">${marca()}</span></header>
-  <main class="entrar"><h1>Painel da loja</h1><section class="cx"><form id="fentrar"><label for="eemail">E-mail<input id="eemail" type="email" autocomplete="username" required></label><label for="esenha">Senha<input id="esenha" type="password" autocomplete="current-password" required></label><p class="erro" role="alert">${h(erro)}</p><button class="forte">Entrar</button></form></section></main>`;
+  <main class="entrar"><h1>Painel da loja</h1>${window.dicaIphone ? dicaIphone() : ''}<section class="cx"><form id="fentrar"><label for="eemail">E-mail<input id="eemail" type="email" autocomplete="username" required></label><label for="esenha">Senha<input id="esenha" type="password" autocomplete="current-password" required></label><p class="erro" role="alert">${h(erro)}</p><button class="forte">Entrar</button></form></section></main>`;
 }
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'fentrar') return; e.preventDefault();
