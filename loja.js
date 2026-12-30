@@ -53,7 +53,7 @@ function verLoja() {
     <button class="bolsa" data-a="sacola" aria-label="Abrir sacola">${ic('sacola')}<b id="qtd">${qtdSacola()}</b></button></header>
   <nav class="deptos" aria-label="Departamentos">${DEPTOS.map(([k, n]) => `<button data-a="depto" data-id="${k}">${n}</button>`).join('')}</nav>
   <main>
-  <section class="abre" id="inicio"><picture><source media="(min-width:860px)" srcset="img/capa-real.webp"><img src="img/capa-real-m.webp" alt="Olho de cliente com extensão de cílios em volume" width="900" height="710"></picture>
+  <section class="abre" id="inicio"><picture><source media="(min-width:860px)" srcset="img/banner.webp"><img src="img/banner-m.webp" alt="Olho de cliente com extensão de cílios em volume" width="1073" height="773" fetchpriority="high"></picture>
     <div class="txt"><h1>Acabou no meio do atendimento?</h1><p>Cílios, cola e descartáveis na sua porta. ${rapida ? `Na ${h(rapida.grupo.toLowerCase())}, a partir de ${rapida.max} minutos.` : ''}</p>
     <form id="fcep"><label for="cep">Veja a que horas chega</label><div><input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="Seu CEP" maxlength="9" value="${h(bd.cep)}"><button>Consultar</button></div></form><div id="rcep" aria-live="polite">${respostaCep()}</div></div></section>
   ${rep && rep.codigo ? `<section class="repor"><div><b>Pedido ${rep.num}</b><span>Veja em que etapa está</span></div><a href="#pedido/${h(rep.codigo)}">Acompanhar</a></section>` : ''}
