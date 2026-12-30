@@ -31,6 +31,7 @@ async function ligar() {
   const m = lerLocal(CHAVE_CLIENTE); if (m) MINHAS.forEach(k => { if (m[k] !== undefined) bd[k] = m[k]; });
   if (location.hash === '#painel' || lerLocal('tatiane_by_lash_dona')) await abrirSessao().catch(() => 0);
   if (logada() && location.hash === '#painel') { try { await recarregar(); return; } catch (e) { sessao = null; } }
+  if (location.hash === '#painel') return; // tela de login: não precisa da vitrine
   const v = lerLocal(CHAVE_VITRINE); if (v) aplicarVitrine(v); // mostra na hora a última vitrine e atualiza em seguida
   const nova = atualizarVitrine().then(mudou => { if (v && mudou && $('.abre') && !$('#folha').open && !busca) verLoja(); }, () => { if (!v) avisar('Sem conexão. Puxe a página para atualizar.'); });
   if (!v) await nova;
